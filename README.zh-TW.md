@@ -57,8 +57,6 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=
 
 ## 支持
 
-本專案免費且開源。如果你喜歡，歡迎請我喝杯咖啡。
+本專案免費且開源。如果你喜歡，歡迎到 Ko-fi 請我喝杯咖啡。
 
-<!-- 把 YOUR_USERNAME 換成帳號後取消註解：
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/YOUR_USERNAME)
--->
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=kofi&logoColor=white)](https://ko-fi.com/mrsanderz00)

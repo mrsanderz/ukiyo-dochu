@@ -57,8 +57,6 @@ Translations, fact-checks, new spots and new series (for example Hiroshige's *Fi
 
 ## Support
 
-This project is free and open source. If you enjoy it, you can buy me a coffee.
+This project is free and open source. If you enjoy it, you can support it on Ko-fi.
 
-<!-- Replace YOUR_USERNAME and uncomment:
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/YOUR_USERNAME)
--->
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=kofi&logoColor=white)](https://ko-fi.com/mrsanderz00)

@@ -57,8 +57,6 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=
 
 ## サポート
 
-このプロジェクトは無料のオープンソースです。気に入っていただけたら、コーヒーを一杯ご馳走してください。
+このプロジェクトは無料のオープンソースです。気に入っていただけたら、Ko-fi で応援していただけると嬉しいです。
 
-<!-- YOUR_USERNAME を置き換えてからコメントを外す：
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/YOUR_USERNAME)
--->
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=kofi&logoColor=white)](https://ko-fi.com/mrsanderz00)
