@@ -2,6 +2,8 @@
 
 **English** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
 
+**▶ Play now: [ukiyo-dochu.vercel.app](https://ukiyo-dochu.vercel.app)**
+
 A location-based collecting game built around ukiyo-e landscapes. Walk to the real places that Utagawa Hiroshige drew in *One Hundred Famous Views of Edo* (名所江戸百景, 1856–59), collect each print, photograph the view as it looks today, and unlock short historical stories about the place, the print and the artist.
 
 - **119 spots**, each with a public-domain print, a modern location and a viewing tip
