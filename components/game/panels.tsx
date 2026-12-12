@@ -5,7 +5,9 @@ import clsx from "clsx";
 import type { User } from "@supabase/supabase-js";
 import type { Franchise, ProgressEntry, Series } from "@/lib/types";
 import type { ArtworkRegistryRecord } from "@/lib/types";
-import { SEASON_LABEL } from "@/lib/game";
+import type { Season } from "@/lib/types";
+import { useI18n } from "@/lib/i18n/context";
+import { LOCALES } from "@/lib/i18n/locales";
 import { ArtCard } from "@/components/game/art-card";
 import { IconClose, IconLock } from "@/components/game/icons";
 
@@ -22,6 +24,7 @@ export function PanelShell({
   children: React.ReactNode;
   wide?: boolean;
 }) {
+  const { t } = useI18n();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -42,7 +45,7 @@ export function PanelShell({
             <span className="panel-kicker">{kicker}</span>
             <h2>{title}</h2>
           </div>
-          <button type="button" className="icon-btn icon-btn--plain" onClick={onClose} aria-label="關閉">
+          <button type="button" className="icon-btn icon-btn--plain" onClick={onClose} aria-label={t("common.close")}>
             <IconClose />
           </button>
         </header>
@@ -69,9 +72,10 @@ export function CollectionBook({
   onPick: (spotId: string) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [filter, setFilter] = useState<BookFilter>("all");
   const [route, setRoute] = useState("all");
-  const [season, setSeason] = useState<"all" | keyof typeof SEASON_LABEL>("all");
+  const [season, setSeason] = useState<"all" | Season>("all");
   const routes = ["all", ...new Set(series.spots.map((spot) => spot.route))];
   const collectedCount = series.spots.filter((spot) => progress[spot.id]?.collected).length;
 
@@ -84,13 +88,13 @@ export function CollectionBook({
   });
 
   return (
-    <PanelShell title="收藏冊" kicker={`${series.title} · ${collectedCount} / ${series.spots.length}`} onClose={onClose} wide>
-      <div className="chip-scroll" role="tablist" aria-label="收藏狀態">
+    <PanelShell title={t("book.title")} kicker={`${series.title} · ${collectedCount} / ${series.spots.length}`} onClose={onClose} wide>
+      <div className="chip-scroll" role="tablist" aria-label={t("book.status")}>
         {(
           [
-            ["all", "全部"],
-            ["collected", "已收藏"],
-            ["missing", "未收藏"]
+            ["all", t("book.all")],
+            ["collected", t("book.collected")],
+            ["missing", t("book.missing")]
           ] as const
         ).map(([value, label]) => (
           <button key={value} type="button" role="tab" aria-selected={filter === value} className={clsx("chip", filter === value && "is-on")} onClick={() => setFilter(value)}>
@@ -100,14 +104,14 @@ export function CollectionBook({
         <span className="chip-divider" aria-hidden="true" />
         {(["all", "spring", "summer", "autumn", "winter"] as const).map((value) => (
           <button key={value} type="button" className={clsx("chip", `chip--${value}`, season === value && "is-on")} onClick={() => setSeason(value)}>
-            {value === "all" ? "四季" : SEASON_LABEL[value]}
+            {t(`season.${value}` as const)}
           </button>
         ))}
       </div>
-      <div className="chip-scroll" aria-label="路線">
+      <div className="chip-scroll" aria-label={t("book.routes")}>
         {routes.map((value) => (
           <button key={value} type="button" className={clsx("chip", route === value && "is-on")} onClick={() => setRoute(value)}>
-            {value === "all" ? "所有路線" : value}
+            {value === "all" ? t("book.allRoutes") : value}
           </button>
         ))}
       </div>
@@ -125,7 +129,7 @@ export function CollectionBook({
             >
               <ArtCard spot={spot} thumbnailUrl={registry[spot.id]?.thumbnailUrl} locked={!isCollected} />
               <span className="book-card-number">{spot.number}</span>
-              {entry?.photographed ? <span className="book-card-star" aria-label="已拍照">★</span> : null}
+              {entry?.photographed ? <span className="book-card-star" aria-label={t("book.photographed")}>★</span> : null}
               {!isCollected ? (
                 <span className="book-card-lock" aria-hidden="true">
                   <IconLock size={16} />
@@ -135,7 +139,7 @@ export function CollectionBook({
             </button>
           );
         })}
-        {visible.length === 0 ? <p className="empty-note">這個分類還沒有景點。</p> : null}
+        {visible.length === 0 ? <p className="empty-note">{t("book.empty")}</p> : null}
       </div>
     </PanelShell>
   );
@@ -170,13 +174,25 @@ export function SettingsPanel({
   onShowIntro: () => void;
   onClose: () => void;
 }) {
+  const { t, locale, setLocale } = useI18n();
   const [email, setEmail] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <PanelShell title="設定" kicker="旅程與帳號" onClose={onClose}>
+    <PanelShell title={t("settings.title")} kicker={t("settings.kicker")} onClose={onClose}>
       <section className="settings-section">
-        <h3>系列</h3>
+        <h3>{t("settings.language")}</h3>
+        <div className="lang-switch lang-switch--panel" role="radiogroup" aria-label={t("settings.language")}>
+          {LOCALES.map((item) => (
+            <button key={item.id} type="button" role="radio" aria-checked={locale === item.id} className={locale === item.id ? "is-on" : undefined} onClick={() => setLocale(item.id)}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="settings-section">
+        <h3>{t("settings.series")}</h3>
         <div className="series-list">
           {franchises.map((item) => {
             const enabled = enabledSeriesIds.includes(item.id);
@@ -192,7 +208,7 @@ export function SettingsPanel({
                 <span>
                   {item.artist} · {item.period}
                 </span>
-                <em>{enabled ? (item.id === selectedSeriesId ? "遊玩中" : "可遊玩") : "即將推出"}</em>
+                <em>{enabled ? (item.id === selectedSeriesId ? t("settings.playing") : t("settings.available")) : t("settings.soon")}</em>
               </button>
             );
           })}
@@ -200,14 +216,14 @@ export function SettingsPanel({
       </section>
 
       <section className="settings-section">
-        <h3>帳號</h3>
+        <h3>{t("settings.account")}</h3>
         <p className="settings-note">{authMessage}</p>
         {hasSupabase ? (
           authUser ? (
             <div className="settings-row">
               <span className="tag">{authUser.email}</span>
               <button type="button" className="pill-btn" onClick={onSignOut}>
-                登出
+                {t("settings.signOut")}
               </button>
             </div>
           ) : (
@@ -220,7 +236,7 @@ export function SettingsPanel({
             >
               <input className="text-input" type="email" required placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />
               <button type="submit" className="pill-btn pill-btn--primary">
-                寄送登入連結
+                {t("settings.sendLink")}
               </button>
             </form>
           )
@@ -228,17 +244,17 @@ export function SettingsPanel({
       </section>
 
       <section className="settings-section">
-        <h3>其他</h3>
+        <h3>{t("settings.other")}</h3>
         <div className="settings-stack">
           <button type="button" className="pill-btn" onClick={onShowIntro}>
-            再看一次玩法說明
+            {t("settings.intro")}
           </button>
           <button type="button" className="pill-btn" onClick={onDemoLocation}>
-            示範位置：東京站
+            {t("settings.demo")}
           </button>
           {confirmReset ? (
             <div className="settings-row">
-              <span className="settings-note">確定清除本系列的本機進度？</span>
+              <span className="settings-note">{t("settings.resetConfirm")}</span>
               <button
                 type="button"
                 className="pill-btn pill-btn--danger"
@@ -247,20 +263,20 @@ export function SettingsPanel({
                   setConfirmReset(false);
                 }}
               >
-                清除
+                {t("settings.resetYes")}
               </button>
               <button type="button" className="pill-btn" onClick={() => setConfirmReset(false)}>
-                取消
+                {t("settings.cancel")}
               </button>
             </div>
           ) : (
             <button type="button" className="pill-btn" onClick={() => setConfirmReset(true)}>
-              清除本系列進度
+              {t("settings.reset")}
             </button>
           )}
         </div>
         <p className="settings-credit">
-          圖版：Brooklyn Museum 等館藏，經 Wikimedia Commons 提供（公有領域）。景點座標參考維基百科。底圖：OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors。
+          {t("settings.credit")} {t("settings.openSource")}
         </p>
       </section>
     </PanelShell>

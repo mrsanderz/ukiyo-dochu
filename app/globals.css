@@ -35,6 +35,12 @@
   --paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .18 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
+/* Japanese uses Japanese glyph forms (e.g. 広 not 廣 shapes); English keeps the same families for its CJK bits. */
+:root:lang(ja) {
+  --serif: "Noto Serif JP", "Yu Mincho", "Hiragino Mincho ProN", serif;
+  --sans: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -578,7 +584,14 @@ a {
   color: var(--muted);
 }
 
+.range-meter-top > span {
+  flex: none;
+}
+
 .range-meter-top strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: var(--serif);
   font-size: 17px;
   color: var(--ink);
@@ -1812,6 +1825,50 @@ a {
   width: min(440px, 100% - 40px);
   padding: calc(var(--safe-top) + 20px) 0 calc(var(--safe-bottom) + 20px);
   text-align: center;
+}
+
+/* Language switch (splash + settings) */
+.lang-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 18px;
+  border-radius: 999px;
+  background: rgba(246, 240, 226, 0.14);
+  border: 1px solid rgba(246, 240, 226, 0.25);
+}
+
+.lang-switch button {
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: inherit;
+  opacity: 0.8;
+}
+
+.lang-switch button.is-on {
+  background: var(--washi);
+  color: var(--indigo);
+  opacity: 1;
+}
+
+.lang-switch--panel {
+  display: flex;
+  margin: 0;
+  background: var(--washi-2);
+  border-color: var(--line);
+}
+
+.lang-switch--panel button {
+  flex: 1;
+  color: var(--muted);
+}
+
+.lang-switch--panel button.is-on {
+  color: var(--indigo);
+  box-shadow: 0 2px 6px rgba(18, 35, 59, 0.12);
 }
 
 .splash-kicker {

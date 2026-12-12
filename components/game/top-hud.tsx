@@ -1,4 +1,7 @@
+"use client";
+
 import { IconBook, IconGear, IconScroll } from "@/components/game/icons";
+import { useI18n } from "@/lib/i18n/context";
 
 export type PanelId = "book" | "stories" | "settings";
 
@@ -17,12 +20,13 @@ export function TopHud({
   unreadStories: number;
   onOpen: (panel: PanelId) => void;
 }) {
+  const { t } = useI18n();
   const ratio = total === 0 ? 0 : collected / total;
   const circumference = 2 * Math.PI * 16;
 
   return (
     <header className="top-hud">
-      <div className="hud-progress" aria-label={`${seriesTitle}：已收集 ${collected} / ${total}，${score} 分`}>
+      <div className="hud-progress" aria-label={t("hud.progress", { series: seriesTitle, n: collected, total, score })}>
         <div className="hud-seal" aria-hidden="true">
           浮世
           <br />
@@ -52,19 +56,19 @@ export function TopHud({
         </div>
       </div>
 
-      <nav className="hud-actions" aria-label="選單">
-        <button type="button" className="icon-btn" onClick={() => onOpen("book")} aria-label="收藏冊">
+      <nav className="hud-actions" aria-label={t("hud.menu")}>
+        <button type="button" className="icon-btn" onClick={() => onOpen("book")} aria-label={t("hud.book")}>
           <IconBook />
-          <span className="icon-btn-label">收藏冊</span>
+          <span className="icon-btn-label">{t("hud.book")}</span>
         </button>
-        <button type="button" className="icon-btn" onClick={() => onOpen("stories")} aria-label={unreadStories > 0 ? `故事（${unreadStories} 則未讀）` : "故事"}>
+        <button type="button" className="icon-btn" onClick={() => onOpen("stories")} aria-label={unreadStories > 0 ? t("hud.storiesUnread", { n: unreadStories }) : t("hud.stories")}>
           <IconScroll />
           {unreadStories > 0 ? <span className="icon-btn-badge">{unreadStories}</span> : null}
-          <span className="icon-btn-label">故事</span>
+          <span className="icon-btn-label">{t("hud.stories")}</span>
         </button>
-        <button type="button" className="icon-btn" onClick={() => onOpen("settings")} aria-label="設定">
+        <button type="button" className="icon-btn" onClick={() => onOpen("settings")} aria-label={t("hud.settings")}>
           <IconGear />
-          <span className="icon-btn-label">設定</span>
+          <span className="icon-btn-label">{t("hud.settings")}</span>
         </button>
       </nav>
     </header>

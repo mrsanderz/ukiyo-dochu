@@ -6,8 +6,12 @@ import { artworkRegistryBySpotId } from "@/lib/artwork-registry";
 import { franchises, seriesCollection } from "@/lib/data";
 import type { ProgressEntry, ProgressState, Spot, Story } from "@/lib/types";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { useI18n } from "@/lib/i18n/context";
+import type { MessageKey } from "@/lib/i18n/messages";
+import { localizeFranchises, localizeSeries } from "@/lib/i18n/localize";
 import { haversineMeters } from "@/lib/utils";
 import {
+  formatDistance,
   getMetSearchUrl,
   getSeries,
   getSpotState,
@@ -35,7 +39,10 @@ function artworkImage(spotId: string) {
   return record?.imageUrl ?? record?.thumbnailUrl ?? null;
 }
 
+type AuthStatus = { key: MessageKey; vars?: Record<string, string> };
+
 export function ExplorerApp() {
+  const { t, locale } = useI18n();
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
   const [selectedSeriesId, setSelectedSeriesId] = useState(seriesCollection[0].id);
   const [selectedSpotId, setSelectedSpotId] = useState(seriesCollection[0].spots[0]?.id ?? "");
@@ -43,7 +50,7 @@ export function ExplorerApp() {
   const [userPosition, setUserPosition] = useState<UserPosition | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
-  const [authMessage, setAuthMessage] = useState("目前為本機模式，進度只存在這台裝置。");
+  const [authStatus, setAuthStatus] = useState<AuthStatus>({ key: "auth.local" });
   const [isUploading, setIsUploading] = useState(false);
   const [recenterToken, setRecenterToken] = useState(0);
   const [panel, setPanel] = useState<PanelId | null>(null);
@@ -53,7 +60,7 @@ export function ExplorerApp() {
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
   const [readStoryIds, setReadStoryIds] = useState<Set<string>>(new Set());
-  const [readingStory, setReadingStory] = useState<Story | null>(null);
+  const [readingStoryId, setReadingStoryId] = useState<string | null>(null);
   const watchIdRef = useRef<number | null>(null);
   const pendingNearestRef = useRef(false);
 
@@ -72,7 +79,7 @@ export function ExplorerApp() {
   // ----- Supabase auth & cloud progress -----
   useEffect(() => {
     if (!supabase) return;
-    setAuthMessage("尚未登入。登入後收藏與照片會同步到雲端。");
+    setAuthStatus({ key: "auth.signedOut" });
     let mounted = true;
     void supabase.auth.getSession().then(({ data }) => mounted && setAuthUser(data.session?.user ?? null));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setAuthUser(session?.user ?? null));
@@ -105,12 +112,12 @@ export function ExplorerApp() {
       });
       setProgress(next);
       saveProgress(next);
-      setAuthMessage(`已登入 ${authUser.email ?? ""}，收藏會同步到雲端。`);
+      setAuthStatus({ key: "auth.signedIn", vars: { email: authUser.email ?? "" } });
     })();
   }, [supabase, authUser]);
 
   // ----- Derived game state -----
-  const series = useMemo(() => getSeries(selectedSeriesId), [selectedSeriesId]);
+  const series = useMemo(() => localizeSeries(getSeries(selectedSeriesId), locale, t), [selectedSeriesId, locale, t]);
   const seriesProgress = useMemo(() => progress[selectedSeriesId] ?? {}, [progress, selectedSeriesId]);
   const spotIndex = Math.max(0, series.spots.findIndex((spot) => spot.id === selectedSpotId));
   const selectedSpot = series.spots[spotIndex];
@@ -152,8 +159,8 @@ export function ExplorerApp() {
     const nearest = pool.reduce((best, spot) => ((distanceTo(spot) ?? Infinity) < (distanceTo(best) ?? Infinity) ? spot : best));
     setSelectedSpotId(nearest.id);
     const meters = distanceTo(nearest);
-    if (meters !== null) notify(`離你最近的是「${nearest.title}」，約 ${meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`}。`);
-  }, [userPosition, series, seriesProgress, distanceTo, notify]);
+    if (meters !== null) notify(t("toast.nearest", { title: nearest.title, distance: formatDistance(meters) }));
+  }, [userPosition, series, seriesProgress, distanceTo, notify, t]);
 
   // ----- Actions -----
   function writeProgress(spotId: string, patch: Partial<ProgressEntry>) {
@@ -171,7 +178,7 @@ export function ExplorerApp() {
   }
 
   function openStory(story: Story) {
-    setReadingStory(story);
+    setReadingStoryId(story.id);
     if (!readStoryIds.has(story.id)) {
       const next = new Set(readStoryIds).add(story.id);
       setReadStoryIds(next);
@@ -194,7 +201,7 @@ export function ExplorerApp() {
     );
     if (error) {
       console.error(error);
-      notify(`雲端同步失敗：${error.message}`);
+      notify(t("toast.syncFailed", { error: error.message }));
     }
   }
 
@@ -202,12 +209,12 @@ export function ExplorerApp() {
     const distance = distanceTo(spot);
     if (distance !== null && distance > spot.radiusM) {
       setShakeKey((value) => value + 1);
-      notify(`還差 ${Math.round(distance - spot.radiusM)} m，再走近一點！`);
+      notify(t("toast.tooFar", { m: Math.round(distance - spot.radiusM) }));
       return;
     }
     const { badge, stories } = writeProgress(spot.id, { collected: true, lastDistanceM: distance === null ? undefined : Math.round(distance) });
     setCelebration({ spot, thumbnailUrl: artworkImage(spot.id), points: POINTS_COLLECT, kind: "collect", badge, stories });
-    if (distance === null) notify("尚未定位，這次以手動模式收集。");
+    if (distance === null) notify(t("toast.manual"));
     await syncCollection(spot, distance);
   }
 
@@ -227,7 +234,7 @@ export function ExplorerApp() {
 
     if (!supabase || !authUser) {
       finish();
-      notify("本機模式：已記錄拍照，照片未上傳。");
+      notify(t("toast.localPhoto"));
       return;
     }
 
@@ -235,7 +242,7 @@ export function ExplorerApp() {
     const path = `${authUser.id}/${spot.id}/${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
     const { error: uploadError } = await supabase.storage.from("spot-photos").upload(path, file, { cacheControl: "3600", upsert: false });
     if (uploadError) {
-      notify(`照片上傳失敗：${uploadError.message}`);
+      notify(t("toast.uploadFailed", { error: uploadError.message }));
       setIsUploading(false);
       return;
     }
@@ -249,7 +256,7 @@ export function ExplorerApp() {
     });
     setIsUploading(false);
     if (insertError) {
-      notify(`照片記錄失敗：${insertError.message}`);
+      notify(t("toast.recordFailed", { error: insertError.message }));
       return;
     }
     finish();
@@ -258,7 +265,7 @@ export function ExplorerApp() {
 
   function locate() {
     if (!navigator.geolocation) {
-      notify("這個瀏覽器不支援定位。");
+      notify(t("toast.noGeo"));
       return;
     }
     if (watchIdRef.current !== null) {
@@ -277,7 +284,7 @@ export function ExplorerApp() {
         setIsLocating(false);
         if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
         watchIdRef.current = null;
-        notify("無法取得定位，請確認已允許位置權限。");
+        notify(t("toast.geoDenied"));
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
@@ -295,6 +302,7 @@ export function ExplorerApp() {
 
   const selectedStory = (series.stories ?? []).find((story) => story.unlock.kind === "spot" && story.unlock.spotId === selectedSpot?.id);
   const spotsById = useMemo(() => Object.fromEntries(series.spots.map((spot) => [spot.id, spot])), [series]);
+  const readingStory = readingStoryId ? series.stories?.find((story) => story.id === readingStoryId) : undefined;
   const readingSpot = readingStory?.imageSpotId ? spotsById[readingStory.imageSpotId] : undefined;
 
   const heroUrl = artworkRegistryBySpotId[series.spots[0]?.id]?.thumbnailUrl ?? null;
@@ -324,11 +332,11 @@ export function ExplorerApp() {
           type="button"
           className={`fab${userPosition ? " is-active" : ""}${isLocating ? " is-busy" : ""}`}
           onClick={locate}
-          aria-label="定位我的位置"
+          aria-label={t("fab.locate")}
         >
           <IconLocate />
         </button>
-        <button type="button" className="fab" onClick={() => setRecenterToken((value) => value + 1)} aria-label="顯示全部景點">
+        <button type="button" className="fab" onClick={() => setRecenterToken((value) => value + 1)} aria-label={t("fab.fit")}>
           <IconExpand />
         </button>
       </div>
@@ -379,7 +387,7 @@ export function ExplorerApp() {
       ) : null}
       {panel === "settings" ? (
         <SettingsPanel
-          franchises={franchises}
+          franchises={localizeFranchises(franchises, locale)}
           enabledSeriesIds={seriesCollection.map((item) => item.id)}
           selectedSeriesId={selectedSeriesId}
           onSeriesChange={(seriesId) => {
@@ -389,16 +397,16 @@ export function ExplorerApp() {
           }}
           hasSupabase={supabase !== null}
           authUser={authUser}
-          authMessage={authMessage}
+          authMessage={t(authStatus.key, authStatus.vars)}
           onSignIn={async (email) => {
             if (!supabase) return;
             const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } });
-            setAuthMessage(error ? `登入失敗：${error.message}` : "登入連結已寄出，請到信箱點擊完成登入。");
+            setAuthStatus(error ? { key: "auth.failed", vars: { error: error.message } } : { key: "auth.linkSent" });
           }}
           onSignOut={async () => {
             await supabase?.auth.signOut();
             setAuthUser(null);
-            setAuthMessage("已登出。");
+            setAuthStatus({ key: "auth.signedOutDone" });
           }}
           onDemoLocation={() => {
             if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
@@ -411,7 +419,7 @@ export function ExplorerApp() {
             const next = { ...progress, [selectedSeriesId]: {} };
             setProgress(next);
             saveProgress(next);
-            notify("已清除本系列進度。");
+            notify(t("toast.reset"));
           }}
           onShowIntro={() => {
             setPanel(null);
@@ -436,8 +444,8 @@ export function ExplorerApp() {
           story={readingStory}
           spot={readingSpot}
           imageUrl={readingSpot ? artworkImage(readingSpot.id) : null}
-          kicker={storyKicker(readingStory, spotsById)}
-          onClose={() => setReadingStory(null)}
+          kicker={storyKicker(readingStory, spotsById, t)}
+          onClose={() => setReadingStoryId(null)}
         />
       ) : null}
       {showSplash ? (

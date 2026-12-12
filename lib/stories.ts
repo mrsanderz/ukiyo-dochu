@@ -24,13 +24,6 @@ export function newlyUnlockedStories(stories: Story[], badges: RouteBadge[], bef
   return stories.filter((story) => !isStoryUnlocked(story, { progress: before, badges }) && isStoryUnlocked(story, { progress: after, badges }));
 }
 
-export function unlockHint(story: Story, badges: RouteBadge[], spotTitle: (spotId: string) => string) {
-  const unlock = story.unlock;
-  if (unlock.kind === "spot") return `收集「${spotTitle(unlock.spotId)}」後解鎖`;
-  if (unlock.kind === "badge") return `集滿「${badges.find((badge) => badge.id === unlock.badgeId)?.title ?? "路線"}」後解鎖`;
-  return `收集 ${unlock.count} 景後解鎖`;
-}
-
 export function loadReadStories(): Set<string> {
   if (typeof window === "undefined") return new Set();
   try {

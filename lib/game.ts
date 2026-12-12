@@ -1,5 +1,5 @@
 import { seriesCollection } from "@/lib/data";
-import type { ConfidenceLevel, ProgressEntry, ProgressState, RouteBadge, Spot } from "@/lib/types";
+import type { ProgressEntry, ProgressState, RouteBadge, Spot } from "@/lib/types";
 
 export const progressStorageKey = "ukiyo-dochu-progress-v2";
 export const metOpenAccessHubUrl = "https://www.metmuseum.org/hubs/open-access";
@@ -10,16 +10,6 @@ export const POINTS_PHOTO = 50;
 export type UserPosition = { lat: number; lng: number };
 
 export type SpotState = "locked" | "in-range" | "collected" | "photographed";
-
-export const SEASON_LABEL = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" } as const;
-
-export function confidenceLabel(level: ConfidenceLevel) {
-  return {
-    exact: "位置確定",
-    estimated: "位置推測",
-    multi_candidate: "多個候選點"
-  }[level];
-}
 
 export function getSeries(seriesId: string) {
   return seriesCollection.find((item) => item.id === seriesId) ?? seriesCollection[0];

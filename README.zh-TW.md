@@ -1,0 +1,64 @@
+# 浮世道中 Ukiyo Dochu
+
+[English](README.md) · **繁體中文** · [日本語](README.ja.md)
+
+以浮世繪地景為主題的實地探索收藏遊戲。帶著歌川廣重《名所江戶百景》（1856–59）走到畫中的真實地點，收集每一幅圖、拍下今日的同一處風景，並解鎖關於地點、作品與畫師的歷史小故事。
+
+- **119 景**：每景附公有領域圖版、現今位置與觀景提示
+- **137 則故事**：每景一則、路線徽章 8 則、收集進度里程碑 10 則
+- **8 枚路線徽章**，串起東京各地的景點
+- **繁中、英文、日文三語**：自動偵測瀏覽器語言，遊戲中也可切換
+- 手機優先的遊戲介面，免費向量底圖（MapLibre + OpenFreeMap）並改成浮世繪配色
+- 預設存在本機 `localStorage`；Supabase 登入與同步為選用
+
+## 快速開始
+
+```bash
+npm install
+npm run dev
+```
+
+開啟 http://localhost:3000，不需要任何帳號或 API key。
+
+### 選用：Supabase
+
+把 `.env.example` 複製成 `.env.local`，填入：
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+```
+
+再套用 `supabase/schema.sql` 和 `supabase/seed-edo-spots.sql`。登入使用 email magic link。
+
+## 專案結構
+
+| 路徑 | 內容 |
+|---|---|
+| `components/explorer-app.tsx` | 主畫面與遊戲狀態 |
+| `components/game/` | 地圖、HUD、景點卡、面板、故事、彈出畫面 |
+| `lib/series/edo-hundred-views.ts` | 產生出來的景點資料（請勿手改，見 `scripts/edo-data`） |
+| `lib/series/edo-stories.ts` | 故事繁中原文 |
+| `lib/i18n/messages.ts` | 各語言介面字串 |
+| `lib/i18n/content/` | 景點、路線、故事的英文與日文翻譯 |
+| `scripts/edo-data/` | 從維基百科與 Wikimedia Commons 產生景點資料的腳本 |
+| `supabase/` | 資料表定義與種子資料 |
+
+## 參與貢獻
+
+歡迎協助翻譯、史實校對、新增景點，或加入新系列（例如廣重《東海道五十三次》）。詳見 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 授權
+
+- **程式碼**：[MIT](LICENSE)
+- **文字內容**（故事、說明、翻譯、產生出的景點資料）：[CC BY-SA 4.0](CONTENT-LICENSE.md)，部分取材自維基百科
+- **浮世繪圖版**：廣重作品屬公有領域，圖檔來自 Wikimedia Commons
+- **地圖**：© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors，圖磚由 [OpenFreeMap](https://openfreemap.org) 提供
+
+## 支持
+
+本專案免費且開源。如果你喜歡，歡迎請我喝杯咖啡。
+
+<!-- 把 YOUR_USERNAME 換成帳號後取消註解：
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/YOUR_USERNAME)
+-->

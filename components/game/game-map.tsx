@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, Marker, PaddingOptions } from "maplibre-gl";
 import type { Spot } from "@/lib/types";
 import type { SpotState, UserPosition } from "@/lib/game";
-import { applyUkiyoeStyle, BASE_STYLE_URL } from "@/components/game/map-style";
+import { applyLabelLanguage, applyUkiyoeStyle, BASE_STYLE_URL } from "@/components/game/map-style";
+import { useI18n } from "@/lib/i18n/context";
 
 type MapLibreModule = typeof import("maplibre-gl");
 
@@ -68,6 +69,9 @@ export function GameMap({
   onSelect: (spotId: string) => void;
   recenterToken: number;
 }) {
+  const { t, locale } = useI18n();
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const libRef = useRef<MapLibreModule | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -115,7 +119,7 @@ export function GameMap({
       mapRef.current = map;
 
       map.on("style.load", () => {
-        applyUkiyoeStyle(map);
+        applyUkiyoeStyle(map, localeRef.current);
         map.addSource(RADIUS_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         map.addLayer({
           id: "selected-radius-fill",
@@ -157,10 +161,17 @@ export function GameMap({
       });
       const marker = new lib.Marker({ element, anchor: "center" }).setLngLat([item.spot.lng, item.spot.lat]).addTo(map);
       // MapLibre labels every marker "Map marker"; name it after the spot instead.
-      element.setAttribute("aria-label", `${item.spot.number} 景 ${item.spot.title}`);
+      element.setAttribute("aria-label", t("map.pin", { number: Number(item.spot.number), title: item.spot.title }));
       return marker;
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, spots, selectedSpotId]);
+
+  // Street labels follow the UI language.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (mapReady && map) applyLabelLanguage(map, locale);
+  }, [mapReady, locale]);
 
   // Collection radius around the selected spot.
   useEffect(() => {
@@ -187,12 +198,12 @@ export function GameMap({
     if (!playerMarkerRef.current) {
       const element = document.createElement("div");
       element.className = "pin-icon";
-      element.setAttribute("aria-label", "你的位置");
       element.innerHTML = '<div class="player-dot"><span></span></div>';
       playerMarkerRef.current = new lib.Marker({ element, anchor: "center" });
     }
+    playerMarkerRef.current.getElement().setAttribute("aria-label", t("map.you"));
     playerMarkerRef.current.setLngLat([userPosition.lng, userPosition.lat]).addTo(map);
-  }, [mapReady, userPosition]);
+  }, [mapReady, userPosition, t]);
 
   // Fly to a newly selected spot.
   useEffect(() => {
@@ -226,5 +237,5 @@ export function GameMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, recenterToken]);
 
-  return <div ref={containerRef} className="game-map" aria-label="東京探索地圖" />;
+  return <div ref={containerRef} className="game-map" aria-label={t("map.label")} />;
 }

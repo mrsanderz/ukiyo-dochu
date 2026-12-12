@@ -1,4 +1,5 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
+import type { Locale } from "@/lib/i18n/locales";
 
 /** Free vector tiles, no key: https://openfreemap.org — swap this URL to self-host later. */
 export const BASE_STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
@@ -24,8 +25,19 @@ const PALETTE = {
   waterLabel: "#2c4d73"
 };
 
-/** Japanese names first: kanji place names fit the Edo theme. */
-const NAME_FIELD = ["coalesce", ["get", "name:ja"], ["get", "name:nonlatin"], ["get", "name"]];
+/** Kanji place names fit the Edo theme, so Chinese and Japanese players see Japanese names; English players see romanised ones. */
+function nameField(locale: Locale) {
+  return locale === "en"
+    ? ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]]
+    : ["coalesce", ["get", "name:ja"], ["get", "name:nonlatin"], ["get", "name"]];
+}
+
+/** Switch every label layer to the player's language. */
+export function applyLabelLanguage(map: MapLibreMap, locale: Locale) {
+  for (const layer of map.getStyle().layers ?? []) {
+    if (layer.type === "symbol" && !HIDDEN_LAYERS.includes(layer.id)) map.setLayoutProperty(layer.id, "text-field", nameField(locale));
+  }
+}
 
 const HIDDEN_LAYERS = [
   "highway-name-path",
@@ -39,7 +51,7 @@ const HIDDEN_LAYERS = [
 ];
 
 /** Recolour the OpenFreeMap Positron style into a washi-and-indigo print palette. */
-export function applyUkiyoeStyle(map: MapLibreMap) {
+export function applyUkiyoeStyle(map: MapLibreMap, locale: Locale) {
   const style = map.getStyle();
   for (const layer of style.layers ?? []) {
     const id = layer.id;
@@ -96,7 +108,7 @@ export function applyUkiyoeStyle(map: MapLibreMap) {
     }
 
     if (layer.type === "symbol") {
-      map.setLayoutProperty(id, "text-field", NAME_FIELD);
+      map.setLayoutProperty(id, "text-field", nameField(locale));
       const isWater = id.startsWith("water");
       set("text-color", isWater ? PALETTE.waterLabel : PALETTE.label);
       set("text-halo-color", PALETTE.labelHalo);

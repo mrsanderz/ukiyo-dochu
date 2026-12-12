@@ -1,69 +1,64 @@
-# 浮世道中
+# 浮世道中 Ukiyo Dochu
 
-`浮世道中` 是一個以浮世繪地景為核心的實地探索收藏產品。這版已從靜態原型升級成 `Next.js + TypeScript` 專案骨架，首發系列是歌川廣重《名所江戶百景》。
+**English** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
 
-## 目前已做
+A location-based collecting game built around ukiyo-e landscapes. Walk to the real places that Utagawa Hiroshige drew in *One Hundred Famous Views of Edo* (名所江戸百景, 1856–59), collect each print, photograph the view as it looks today, and unlock short historical stories about the place, the print and the artist.
 
-- 母品牌 `浮世道中` 與可擴充系列架構
-- `名所江戶百景` 首發 24 景資料
-- `MapLibre + OpenFreeMap` 免費向量底圖（浮世繪配色，樣式在 `components/game/map-style.ts`）
-- 官方館藏對照表（The Met Open Access 直連 / 官方搜尋入口）
-- 圖版卡、現地攝影任務卡
-- 路線徽章系統
-- `Supabase` schema、Auth、collections、photo uploads 骨架
-- The Met Open Access API 圖版來源接入
-- 無 Supabase env 時，自動退回 `localStorage`
+- **119 spots**, each with a public-domain print, a modern location and a viewing tip
+- **137 stories**: one per spot, eight for route badges and ten for collection milestones
+- **8 route badges** linking spots across Tokyo
+- **Three languages**: Traditional Chinese, English and Japanese. The language is detected automatically and can be switched in-game.
+- Mobile-first game UI on a free vector basemap (MapLibre + OpenFreeMap) restyled in ukiyo-e colors
+- Works offline-first with `localStorage`; Supabase sign-in and sync are optional
 
-## 後續可直接擴充
+## Quick start
 
-- 廣重《東海道五十三次》
-- 北齋《富嶽三十六景》
-- 自架 PMTiles 底圖（OpenFreeMap 若停止服務時的備案）
-- Supabase Auth / Storage / Database
-- 現地照片上傳與 moderation
-
-## 安裝
-
-```powershell
+```bash
 npm install
 npm run dev
 ```
 
-開發網址：
+Open http://localhost:3000. No accounts or API keys are needed.
 
-`http://localhost:3000`
+### Optional: Supabase
 
-## 環境變數
-
-將 `.env.example` 複製為 `.env.local`，填入：
+Copy `.env.example` to `.env.local` and fill in:
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 ```
 
-登入方式目前用 `magic link` email OTP。
+Then apply `supabase/schema.sql` and `supabase/seed-edo-spots.sql`. Sign-in uses email magic links.
 
-## 資料位置
+## Project layout
 
-- `lib/data.ts`：品牌、系列、景點、徽章資料
-- `lib/types.ts`：資料型別
-- `supabase/schema.sql`：資料表定義
-- `lib/supabase.ts`：Supabase client
-- `components/explorer-app.tsx`：主介面、Leaflet 地圖、館藏表、Supabase 互動
+| Path | What it holds |
+|---|---|
+| `components/explorer-app.tsx` | Main game screen and state |
+| `components/game/` | Map, HUD, spot sheet, panels, stories and overlays |
+| `lib/series/edo-hundred-views.ts` | Generated spot data (do not edit by hand; see `scripts/edo-data`) |
+| `lib/series/edo-stories.ts` | Stories, Traditional Chinese source text |
+| `lib/i18n/messages.ts` | UI strings for every language |
+| `lib/i18n/content/` | English and Japanese translations of spots, routes and stories |
+| `scripts/edo-data/` | Pipeline that builds the spot data from Wikipedia and Wikimedia Commons |
+| `supabase/` | Database schema and seed |
 
-## Open Access 圖像
+## Contributing
 
-目前圖版來源策略：
+Translations, fact-checks, new spots and new series (for example Hiroshige's *Fifty-three Stations of the Tōkaidō*) are all welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- 優先用 **The Met Open Access API**
-- 成功時顯示官方公開圖、來源頁與 `CC0 / Open Access` 標示
-- 找不到單一作品頁時，保留 **The Met 官方館藏搜尋頁** 當作對照表入口
-- 這能先保證 24 景都有官方來源路徑，再逐步人工校對到單一館藏頁
+## Licenses
 
-The Met 官方 Open Access：
-https://www.metmuseum.org/hubs/open-access
+- **Code**: [MIT](LICENSE)
+- **Written content** (stories, descriptions, translations and generated spot data): [CC BY-SA 4.0](CONTENT-LICENSE.md). Part of it is derived from Wikipedia.
+- **Prints**: Hiroshige's prints are in the public domain. Images are served from Wikimedia Commons.
+- **Map**: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, tiles by [OpenFreeMap](https://openfreemap.org)
 
-## 備註
+## Support
 
-目前浮世繪圖版與現地照片先用策展式卡面呈現，重點是先把內容與產品層級定清楚。下一步若要上真圖，建議只接明確 `public domain / open access` 的館藏來源。
+This project is free and open source. If you enjoy it, you can buy me a coffee.
+
+<!-- Replace YOUR_USERNAME and uncomment:
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/YOUR_USERNAME)
+-->

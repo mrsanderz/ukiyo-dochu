@@ -4,24 +4,26 @@ import { useEffect, useState } from "react";
 import clsx from "clsx";
 import type { ArtworkRegistryRecord, ProgressEntry, Series, Spot, Story, StoryCategory } from "@/lib/types";
 import { routeCompletion } from "@/lib/game";
-import { isStoryUnlocked, unlockHint } from "@/lib/stories";
+import { isStoryUnlocked } from "@/lib/stories";
+import { useI18n, type Translate } from "@/lib/i18n/context";
 import { PanelShell } from "@/components/game/panels";
 import { ArtCard } from "@/components/game/art-card";
 import { IconClose, IconLock, IconScroll } from "@/components/game/icons";
 
-const CATEGORY_LABEL: Record<StoryCategory, string> = {
-  spot: "景點故事",
-  route: "路線傳說",
-  artist: "廣重生平"
-};
-
-export function storyKicker(story: Story, spotsById: Record<string, Spot>) {
-  if (story.category === "spot" && story.unlock.kind === "spot") {
+export function storyKicker(story: Story, spotsById: Record<string, Spot>, t: Translate) {
+  if (story.unlock.kind === "spot") {
     const spot = spotsById[story.unlock.spotId];
-    return spot ? `景點故事 · 第 ${Number(spot.number)} 景 ${spot.title}` : "景點故事";
+    return spot ? t("reader.kickerSpot", { number: Number(spot.number), title: spot.title }) : t("stories.tab.spot");
   }
-  if (story.unlock.kind === "progress") return `廣重生平 · 收集 ${story.unlock.count} 景`;
-  return CATEGORY_LABEL[story.category];
+  if (story.unlock.kind === "progress") return t("reader.kickerArtist", { n: story.unlock.count });
+  return t("reader.kickerRoute");
+}
+
+function unlockHint(story: Story, series: Series, t: Translate) {
+  const unlock = story.unlock;
+  if (unlock.kind === "spot") return t("stories.hintSpot", { title: series.spots.find((spot) => spot.id === unlock.spotId)?.title ?? "" });
+  if (unlock.kind === "badge") return t("stories.hintBadge", { title: series.routeBadges.find((badge) => badge.id === unlock.badgeId)?.title ?? "" });
+  return t("stories.hintProgress", { n: unlock.count });
 }
 
 export function StoriesPanel({
@@ -39,12 +41,12 @@ export function StoriesPanel({
   onOpen: (story: Story) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const stories = series.stories ?? [];
   const [tab, setTab] = useState<StoryCategory>("spot");
   const [onlyUnlocked, setOnlyUnlocked] = useState(false);
   const context = { progress, badges: series.routeBadges };
   const spotsById = Object.fromEntries(series.spots.map((spot) => [spot.id, spot]));
-  const spotTitle = (spotId: string) => spotsById[spotId]?.title ?? "景點";
   const unlockedCount = stories.filter((story) => isStoryUnlocked(story, context)).length;
   const collectedCount = Object.values(progress).filter((entry) => entry?.collected).length;
 
@@ -54,11 +56,11 @@ export function StoriesPanel({
   const visible = stories.filter((story) => story.category === tab && (!onlyUnlocked || isStoryUnlocked(story, context)));
 
   return (
-    <PanelShell title="故事" kicker={`已解鎖 ${unlockedCount} / ${stories.length} 則`} onClose={onClose} wide>
+    <PanelShell title={t("stories.title")} kicker={t("stories.kicker", { n: unlockedCount, total: stories.length })} onClose={onClose} wide>
       <div className="story-tabs" role="tablist">
         {(["spot", "route", "artist"] as const).map((value) => (
           <button key={value} type="button" role="tab" aria-selected={tab === value} className={clsx("story-tab", tab === value && "is-on")} onClick={() => setTab(value)}>
-            {CATEGORY_LABEL[value]}
+            {t(`stories.tab.${value}` as const)}
             {unreadIn(value) > 0 ? <span className="new-dot">{unreadIn(value)}</span> : null}
           </button>
         ))}
@@ -67,7 +69,7 @@ export function StoriesPanel({
       {tab === "spot" ? (
         <>
           <label className="story-filter">
-            <input type="checkbox" checked={onlyUnlocked} onChange={(event) => setOnlyUnlocked(event.target.checked)} /> 只看已解鎖
+            <input type="checkbox" checked={onlyUnlocked} onChange={(event) => setOnlyUnlocked(event.target.checked)} /> {t("stories.onlyUnlocked")}
           </label>
           <ul className="story-list">
             {visible.map((story) => {
@@ -80,9 +82,9 @@ export function StoriesPanel({
                       {spot ? <ArtCard spot={spot} thumbnailUrl={registry[spot.id]?.thumbnailUrl} locked={!unlocked} /> : null}
                     </span>
                     <span className="story-item-text">
-                      <small>{spot ? `第 ${Number(spot.number)} 景 · ${spot.title}` : CATEGORY_LABEL[story.category]}</small>
+                      <small>{spot ? t("stories.viewLabel", { number: Number(spot.number), title: spot.title }) : t(`stories.tab.${story.category}` as const)}</small>
                       <strong>{unlocked ? story.title : "？？？"}</strong>
-                      <em>{unlocked ? story.body[0] : unlockHint(story, series.routeBadges, spotTitle)}</em>
+                      <em>{unlocked ? story.body[0] : unlockHint(story, series, t)}</em>
                     </span>
                     {unlocked && !readIds.has(story.id) ? <span className="new-tag">NEW</span> : null}
                     {!unlocked ? <IconLock size={16} className="story-item-lock" /> : null}
@@ -113,7 +115,7 @@ export function StoriesPanel({
                   {story ? (
                     <button type="button" className="badge-story" disabled={!completion.done} onClick={() => onOpen(story)}>
                       {completion.done ? <IconScroll size={16} /> : <IconLock size={16} />}
-                      {completion.done ? `閱讀《${story.title}》` : `集滿 ${completion.total} 景解鎖故事`}
+                      {completion.done ? t("stories.readRoute", { title: story.title }) : t("stories.routeLocked", { n: completion.total })}
                       {completion.done && !readIds.has(story.id) ? <span className="new-tag">NEW</span> : null}
                     </button>
                   ) : null}
@@ -136,7 +138,7 @@ export function StoriesPanel({
               <li key={story.id} className={clsx("timeline-item", unlocked && "is-unlocked")}>
                 <span className="timeline-dot">{need}</span>
                 <button type="button" className="timeline-card" disabled={!unlocked} onClick={() => onOpen(story)}>
-                  <small>收集 {need} 景</small>
+                  <small>{t("stories.milestone", { n: need })}</small>
                   <strong>{unlocked ? story.title : "？？？"}</strong>
                   {unlocked ? (
                     <em>{story.body[0]}</em>
@@ -169,6 +171,7 @@ export function StoryReader({
   kicker: string;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -178,7 +181,7 @@ export function StoryReader({
   return (
     <div className="reader-backdrop" onClick={onClose}>
       <article className="reader" role="dialog" aria-modal="true" aria-label={story.title} onClick={(event) => event.stopPropagation()}>
-        <button type="button" className="icon-btn icon-btn--plain reader-close" onClick={onClose} aria-label="關閉">
+        <button type="button" className="icon-btn icon-btn--plain reader-close" onClick={onClose} aria-label={t("common.close")}>
           <IconClose />
         </button>
         {spot ? (
@@ -194,7 +197,7 @@ export function StoryReader({
           ))}
         </div>
         <button type="button" className="cta cta--collect reader-done" onClick={onClose}>
-          讀完了
+          {t("reader.done")}
         </button>
       </article>
     </div>
