@@ -110,3 +110,12 @@ export const IconLock = (p: IconProps) => (
     <path d="M8 11V8a4 4 0 0 1 8 0v3" />
   </Svg>
 );
+
+export const IconScroll = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 4h11a2 2 0 0 1 2 2v12" />
+    <path d="M6 4a2 2 0 0 0-2 2v1h4V6a2 2 0 0 0-2-2z" />
+    <path d="M8 7v11a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-1H12v1a2 2 0 0 1-2 2" />
+    <path d="M11 9h5M11 12h5" />
+  </Svg>
+);

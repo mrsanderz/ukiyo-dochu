@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import type { RouteBadge, Spot } from "@/lib/types";
+import type { RouteBadge, Spot, Story } from "@/lib/types";
 import { ArtCard } from "@/components/game/art-card";
 
 export function SplashScreen({
@@ -58,9 +58,20 @@ export type Celebration = {
   points: number;
   kind: "collect" | "photo";
   badge?: RouteBadge;
+  /** Stories unlocked by this action. */
+  stories?: Story[];
 };
 
-export function CelebrationOverlay({ celebration, onClose }: { celebration: Celebration; onClose: () => void }) {
+export function CelebrationOverlay({
+  celebration,
+  onClose,
+  onReadStory
+}: {
+  celebration: Celebration;
+  onClose: () => void;
+  onReadStory: (story: Story) => void;
+}) {
+  const stories = celebration.stories ?? [];
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => (event.key === "Escape" || event.key === "Enter") && onClose();
     window.addEventListener("keydown", onKey);
@@ -90,9 +101,29 @@ export function CelebrationOverlay({ celebration, onClose }: { celebration: Cele
             </span>
           </div>
         ) : null}
-        <button type="button" className="cta cta--collect" onClick={onClose}>
-          繼續探索
-        </button>
+        {stories.length > 0 ? (
+          <div className="celebrate-stories">
+            <p className="celebrate-stories-label">解鎖了 {stories.length} 則故事</p>
+            {stories.map((story) => (
+              <button key={story.id} type="button" className="celebrate-story" onClick={() => onReadStory(story)}>
+                <span className="celebrate-story-seal" aria-hidden="true">
+                  {story.category === "spot" ? "景" : story.category === "route" ? "路" : "廣"}
+                </span>
+                <span>{story.title}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div className="celebrate-actions">
+          {stories.length > 0 ? (
+            <button type="button" className="cta cta--collect" onClick={() => onReadStory(stories[0])}>
+              閱讀故事
+            </button>
+          ) : null}
+          <button type="button" className={stories.length > 0 ? "pill-btn celebrate-skip" : "cta cta--collect"} onClick={onClose}>
+            {stories.length > 0 ? "稍後再讀" : "繼續探索"}
+          </button>
+        </div>
       </div>
     </div>
   );

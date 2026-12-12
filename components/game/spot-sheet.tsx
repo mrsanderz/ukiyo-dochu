@@ -2,13 +2,14 @@
 
 import { useRef } from "react";
 import clsx from "clsx";
-import type { Spot } from "@/lib/types";
+import type { Spot, Story } from "@/lib/types";
 import {
   confidenceLabel,
   formatDistance,
   getDirectionsUrl,
   POINTS_COLLECT,
   POINTS_PHOTO,
+  SEASON_LABEL,
   type SpotState
 } from "@/lib/game";
 import { ArtCard } from "@/components/game/art-card";
@@ -37,7 +38,10 @@ export function SpotSheet({
   onCollect,
   onPhoto,
   isUploading,
-  shakeKey
+  shakeKey,
+  story,
+  storyRead,
+  onReadStory
 }: {
   spot: Spot;
   index: number;
@@ -55,6 +59,9 @@ export function SpotSheet({
   onPhoto: (file: File) => void;
   isUploading: boolean;
   shakeKey: number;
+  story?: Story;
+  storyRead: boolean;
+  onReadStory: (story: Story) => void;
 }) {
   const dragStartY = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -148,7 +155,8 @@ export function SpotSheet({
           <span className={clsx("spot-seal", collected && "is-collected")}>{spot.number}</span>
           <div className="sheet-title-text">
             <span className="sheet-kicker">
-              第 {index + 1} / {total} 站 · {spot.ward}
+              {spot.season ? `${SEASON_LABEL[spot.season]}之景 · ` : ""}
+              {spot.ward} · {index + 1}/{total}
             </span>
             <h2>{spot.title}</h2>
           </div>
@@ -199,6 +207,25 @@ export function SpotSheet({
             <span className="quest-points">+{POINTS_PHOTO}</span>
           </li>
         </ol>
+
+        {story ? (
+          collected ? (
+            <button type="button" className="story-teaser" onClick={() => onReadStory(story)}>
+              <span className="story-teaser-label">
+                景點故事{!storyRead ? <span className="new-tag">NEW</span> : null}
+              </span>
+              <strong>{story.title}</strong>
+              <span className="story-teaser-text">{story.body[0]}</span>
+              <span className="story-teaser-more">閱讀全文 →</span>
+            </button>
+          ) : (
+            <div className="story-teaser is-locked">
+              <span className="story-teaser-label">景點故事</span>
+              <strong>收集這一景後解鎖</strong>
+              <span className="story-teaser-text">走進收集圈，聽聽這個地方的故事。</span>
+            </div>
+          )
+        ) : null}
 
         <div className="tip-card">
           <span className="tip-label">觀察提示</span>

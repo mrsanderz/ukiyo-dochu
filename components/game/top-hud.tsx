@@ -1,20 +1,20 @@
-import { IconBook, IconGear, IconMedal } from "@/components/game/icons";
+import { IconBook, IconGear, IconScroll } from "@/components/game/icons";
 
-export type PanelId = "book" | "badges" | "settings";
+export type PanelId = "book" | "stories" | "settings";
 
 export function TopHud({
   seriesTitle,
   collected,
   total,
   score,
-  badgesDone,
+  unreadStories,
   onOpen
 }: {
   seriesTitle: string;
   collected: number;
   total: number;
   score: number;
-  badgesDone: number;
+  unreadStories: number;
   onOpen: (panel: PanelId) => void;
 }) {
   const ratio = total === 0 ? 0 : collected / total;
@@ -57,10 +57,10 @@ export function TopHud({
           <IconBook />
           <span className="icon-btn-label">收藏冊</span>
         </button>
-        <button type="button" className="icon-btn" onClick={() => onOpen("badges")} aria-label="路線徽章">
-          <IconMedal />
-          {badgesDone > 0 ? <span className="icon-btn-badge">{badgesDone}</span> : null}
-          <span className="icon-btn-label">徽章</span>
+        <button type="button" className="icon-btn" onClick={() => onOpen("stories")} aria-label={unreadStories > 0 ? `故事（${unreadStories} 則未讀）` : "故事"}>
+          <IconScroll />
+          {unreadStories > 0 ? <span className="icon-btn-badge">{unreadStories}</span> : null}
+          <span className="icon-btn-label">故事</span>
         </button>
         <button type="button" className="icon-btn" onClick={() => onOpen("settings")} aria-label="設定">
           <IconGear />

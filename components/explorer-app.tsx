@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { artworkRegistryBySpotId } from "@/lib/artwork-registry";
 import { franchises, seriesCollection } from "@/lib/data";
-import type { ProgressEntry, ProgressState, Spot } from "@/lib/types";
+import type { ProgressEntry, ProgressState, Spot, Story } from "@/lib/types";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { haversineMeters } from "@/lib/utils";
 import {
@@ -12,6 +12,7 @@ import {
   getSeries,
   getSpotState,
   loadProgress,
+  normalizeSpotId,
   POINTS_COLLECT,
   POINTS_PHOTO,
   routeCompletion,
@@ -21,11 +22,18 @@ import {
 import { GameMap, type MapSpot } from "@/components/game/game-map";
 import { TopHud, type PanelId } from "@/components/game/top-hud";
 import { SpotSheet } from "@/components/game/spot-sheet";
-import { BadgesPanel, CollectionBook, SettingsPanel } from "@/components/game/panels";
+import { CollectionBook, SettingsPanel } from "@/components/game/panels";
+import { StoriesPanel, StoryReader, storyKicker } from "@/components/game/stories";
+import { isStoryUnlocked, loadReadStories, newlyUnlockedStories, saveReadStories } from "@/lib/stories";
 import { CelebrationOverlay, SplashScreen, Toast, type Celebration } from "@/components/game/overlays";
 import { IconExpand, IconLocate } from "@/components/game/icons";
 
 const TOKYO_STATION: UserPosition = { lat: 35.6812, lng: 139.7671 };
+
+function artworkImage(spotId: string) {
+  const record = artworkRegistryBySpotId[spotId];
+  return record?.imageUrl ?? record?.thumbnailUrl ?? null;
+}
 
 export function ExplorerApp() {
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
@@ -44,13 +52,17 @@ export function ExplorerApp() {
   const [celebration, setCelebration] = useState<Celebration | null>(null);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
+  const [readStoryIds, setReadStoryIds] = useState<Set<string>>(new Set());
+  const [readingStory, setReadingStory] = useState<Story | null>(null);
   const watchIdRef = useRef<number | null>(null);
+  const pendingNearestRef = useRef(false);
 
   const notify = useCallback((text: string) => setToast({ id: Date.now(), text }), []);
   const clearToast = useCallback(() => setToast(null), []);
 
   useEffect(() => {
     setProgress(loadProgress());
+    setReadStoryIds(loadReadStories());
   }, []);
 
   useEffect(() => () => {
@@ -82,12 +94,14 @@ export function ExplorerApp() {
       for (const item of seriesCollection) next[item.id] = {};
       const seriesOf = (spotId: string) => seriesCollection.find((item) => item.spots.some((spot) => spot.id === spotId));
       collections?.forEach((row) => {
-        const owner = seriesOf(row.spot_id);
-        if (owner) next[owner.id][row.spot_id] = { collected: true, photographed: false, lastDistanceM: row.distance_m ?? undefined };
+        const spotId = normalizeSpotId(row.spot_id);
+        const owner = seriesOf(spotId);
+        if (owner) next[owner.id][spotId] = { collected: true, photographed: false, lastDistanceM: row.distance_m ?? undefined };
       });
       photos?.forEach((row) => {
-        const owner = seriesOf(row.spot_id);
-        if (owner) next[owner.id][row.spot_id] = { ...(next[owner.id][row.spot_id] ?? {}), collected: true, photographed: true };
+        const spotId = normalizeSpotId(row.spot_id);
+        const owner = seriesOf(spotId);
+        if (owner) next[owner.id][spotId] = { ...(next[owner.id][spotId] ?? {}), collected: true, photographed: true };
       });
       setProgress(next);
       saveProgress(next);
@@ -119,13 +133,27 @@ export function ExplorerApp() {
   const stats = useMemo(() => {
     const collected = series.spots.filter((spot) => seriesProgress[spot.id]?.collected).length;
     const photographed = series.spots.filter((spot) => seriesProgress[spot.id]?.photographed).length;
-    const badgesDone = series.routeBadges.filter((badge) => routeCompletion(badge, seriesProgress).done).length;
-    return { collected, photographed, badgesDone, score: collected * POINTS_COLLECT + photographed * POINTS_PHOTO };
-  }, [series, seriesProgress]);
+    const unreadStories = (series.stories ?? []).filter(
+      (story) => isStoryUnlocked(story, { progress: seriesProgress, badges: series.routeBadges }) && !readStoryIds.has(story.id)
+    ).length;
+    return { collected, photographed, unreadStories, score: collected * POINTS_COLLECT + photographed * POINTS_PHOTO };
+  }, [series, seriesProgress, readStoryIds]);
 
   const selectedDistance = selectedSpot ? distanceTo(selectedSpot) : null;
   const selectedState = selectedSpot ? getSpotState(seriesProgress[selectedSpot.id], selectedDistance, selectedSpot.radiusM) : "locked";
   const selectedArtwork = selectedSpot ? artworkRegistryBySpotId[selectedSpot.id] : undefined;
+
+  // The first fix after the player taps "locate" jumps to the nearest spot not yet collected.
+  useEffect(() => {
+    if (!userPosition || !pendingNearestRef.current) return;
+    pendingNearestRef.current = false;
+    const candidates = series.spots.filter((spot) => !seriesProgress[spot.id]?.collected);
+    const pool = candidates.length > 0 ? candidates : series.spots;
+    const nearest = pool.reduce((best, spot) => ((distanceTo(spot) ?? Infinity) < (distanceTo(best) ?? Infinity) ? spot : best));
+    setSelectedSpotId(nearest.id);
+    const meters = distanceTo(nearest);
+    if (meters !== null) notify(`離你最近的是「${nearest.title}」，約 ${meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`}。`);
+  }, [userPosition, series, seriesProgress, distanceTo, notify]);
 
   // ----- Actions -----
   function writeProgress(spotId: string, patch: Partial<ProgressEntry>) {
@@ -134,10 +162,21 @@ export function ExplorerApp() {
     const next: ProgressState = { ...progress, [selectedSeriesId]: nextSeries };
     setProgress(next);
     saveProgress(next);
-    // A badge newly completed by this change, if any.
-    return series.routeBadges.find(
-      (badge) => badge.requiredSpotIds.includes(spotId) && routeCompletion(badge, nextSeries).done && !routeCompletion(badge, seriesProgress).done
+    // A badge newly completed by this change, and any stories it unlocks.
+    const badge = series.routeBadges.find(
+      (item) => item.requiredSpotIds.includes(spotId) && routeCompletion(item, nextSeries).done && !routeCompletion(item, seriesProgress).done
     );
+    const stories = newlyUnlockedStories(series.stories ?? [], series.routeBadges, seriesProgress, nextSeries);
+    return { badge, stories };
+  }
+
+  function openStory(story: Story) {
+    setReadingStory(story);
+    if (!readStoryIds.has(story.id)) {
+      const next = new Set(readStoryIds).add(story.id);
+      setReadStoryIds(next);
+      saveReadStories(next);
+    }
   }
 
   async function syncCollection(spot: Spot, distanceM: number | null) {
@@ -166,8 +205,8 @@ export function ExplorerApp() {
       notify(`還差 ${Math.round(distance - spot.radiusM)} m，再走近一點！`);
       return;
     }
-    const badge = writeProgress(spot.id, { collected: true, lastDistanceM: distance === null ? undefined : Math.round(distance) });
-    setCelebration({ spot, thumbnailUrl: artworkRegistryBySpotId[spot.id]?.thumbnailUrl ?? null, points: POINTS_COLLECT, kind: "collect", badge });
+    const { badge, stories } = writeProgress(spot.id, { collected: true, lastDistanceM: distance === null ? undefined : Math.round(distance) });
+    setCelebration({ spot, thumbnailUrl: artworkImage(spot.id), points: POINTS_COLLECT, kind: "collect", badge, stories });
     if (distance === null) notify("尚未定位，這次以手動模式收集。");
     await syncCollection(spot, distance);
   }
@@ -175,13 +214,14 @@ export function ExplorerApp() {
   async function submitPhoto(file: File, spot: Spot) {
     const wasCollected = Boolean(seriesProgress[spot.id]?.collected);
     const finish = () => {
-      const badge = writeProgress(spot.id, { collected: true, photographed: true });
+      const { badge, stories } = writeProgress(spot.id, { collected: true, photographed: true });
       setCelebration({
         spot,
-        thumbnailUrl: artworkRegistryBySpotId[spot.id]?.thumbnailUrl ?? null,
+        thumbnailUrl: artworkImage(spot.id),
         points: POINTS_PHOTO + (wasCollected ? 0 : POINTS_COLLECT),
         kind: "photo",
-        badge
+        badge,
+        stories
       });
     };
 
@@ -227,6 +267,7 @@ export function ExplorerApp() {
       return;
     }
     setIsLocating(true);
+    pendingNearestRef.current = true;
     watchIdRef.current = navigator.geolocation.watchPosition(
       (position) => {
         setIsLocating(false);
@@ -252,6 +293,10 @@ export function ExplorerApp() {
     setSelectedSpotId(series.spots[next].id);
   }
 
+  const selectedStory = (series.stories ?? []).find((story) => story.unlock.kind === "spot" && story.unlock.spotId === selectedSpot?.id);
+  const spotsById = useMemo(() => Object.fromEntries(series.spots.map((spot) => [spot.id, spot])), [series]);
+  const readingSpot = readingStory?.imageSpotId ? spotsById[readingStory.imageSpotId] : undefined;
+
   const heroUrl = artworkRegistryBySpotId[series.spots[0]?.id]?.thumbnailUrl ?? null;
 
   return (
@@ -270,7 +315,7 @@ export function ExplorerApp() {
         collected={stats.collected}
         total={series.spots.length}
         score={stats.score}
-        badgesDone={stats.badgesDone}
+        unreadStories={stats.unreadStories}
         onOpen={setPanel}
       />
 
@@ -296,7 +341,7 @@ export function ExplorerApp() {
           state={selectedState}
           distanceM={selectedDistance}
           hasPosition={userPosition !== null}
-          thumbnailUrl={selectedArtwork?.thumbnailUrl ?? null}
+          thumbnailUrl={selectedArtwork?.imageUrl ?? selectedArtwork?.thumbnailUrl ?? null}
           officialUrl={selectedArtwork?.officialPageUrl ?? getMetSearchUrl(selectedSpot)}
           expanded={sheetExpanded}
           onExpandedChange={setSheetExpanded}
@@ -306,6 +351,9 @@ export function ExplorerApp() {
           onPhoto={(file) => void submitPhoto(file, selectedSpot)}
           isUploading={isUploading}
           shakeKey={shakeKey}
+          story={selectedStory}
+          storyRead={selectedStory ? readStoryIds.has(selectedStory.id) : true}
+          onReadStory={openStory}
         />
       ) : null}
 
@@ -319,7 +367,16 @@ export function ExplorerApp() {
           onClose={() => setPanel(null)}
         />
       ) : null}
-      {panel === "badges" ? <BadgesPanel badges={series.routeBadges} progress={seriesProgress} onClose={() => setPanel(null)} /> : null}
+      {panel === "stories" ? (
+        <StoriesPanel
+          series={series}
+          progress={seriesProgress}
+          registry={artworkRegistryBySpotId}
+          readIds={readStoryIds}
+          onOpen={openStory}
+          onClose={() => setPanel(null)}
+        />
+      ) : null}
       {panel === "settings" ? (
         <SettingsPanel
           franchises={franchises}
@@ -346,9 +403,9 @@ export function ExplorerApp() {
           onDemoLocation={() => {
             if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
             watchIdRef.current = null;
+            pendingNearestRef.current = true;
             setUserPosition(TOKYO_STATION);
             setPanel(null);
-            notify("已把你的位置設在東京站（示範用）。");
           }}
           onResetProgress={() => {
             const next = { ...progress, [selectedSeriesId]: {} };
@@ -364,7 +421,25 @@ export function ExplorerApp() {
         />
       ) : null}
 
-      {celebration ? <CelebrationOverlay celebration={celebration} onClose={() => setCelebration(null)} /> : null}
+      {celebration ? (
+        <CelebrationOverlay
+          celebration={celebration}
+          onClose={() => setCelebration(null)}
+          onReadStory={(story) => {
+            setCelebration(null);
+            openStory(story);
+          }}
+        />
+      ) : null}
+      {readingStory ? (
+        <StoryReader
+          story={readingStory}
+          spot={readingSpot}
+          imageUrl={readingSpot ? artworkImage(readingSpot.id) : null}
+          kicker={storyKicker(readingStory, spotsById)}
+          onClose={() => setReadingStory(null)}
+        />
+      ) : null}
       {showSplash ? (
         <SplashScreen heroUrl={heroUrl} collected={stats.collected} total={series.spots.length} onStart={() => setShowSplash(false)} />
       ) : null}

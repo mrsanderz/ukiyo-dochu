@@ -103,6 +103,14 @@ export function GameMap({
         localIdeographFontFamily: "'Noto Serif TC', 'Yu Mincho', 'Hiragino Mincho ProN', serif"
       });
       map.touchZoomRotate.disableRotation();
+      // 119 pins crowd central Tokyo when zoomed out: shrink them by zoom band (see globals.css).
+      const container = containerRef.current;
+      const updateZoomBand = () => {
+        const zoom = map.getZoom();
+        container.dataset.zoom = zoom < 12.3 ? "far" : zoom < 13.8 ? "mid" : "near";
+      };
+      updateZoomBand();
+      map.on("zoom", updateZoomBand);
       map.keyboard.disableRotation();
       mapRef.current = map;
 

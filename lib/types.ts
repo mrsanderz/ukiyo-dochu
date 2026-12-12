@@ -2,11 +2,15 @@ export type ConfidenceLevel = "exact" | "estimated" | "multi_candidate";
 
 export type FranchiseStatus = "prototype" | "planned";
 
+export type Season = "spring" | "summer" | "autumn" | "winter";
+
 export type Spot = {
   id: string;
   number: string;
   title: string;
   titleJa: string;
+  titleEn?: string;
+  season?: Season;
   modernPlace: string;
   ward: string;
   lat: number;
@@ -43,6 +47,7 @@ export type Series = {
   plannedCount: number;
   spots: Spot[];
   routeBadges: RouteBadge[];
+  stories?: Story[];
 };
 
 export type Franchise = {
@@ -74,7 +79,26 @@ export type ArtworkRegistryRecord = {
   provider: string;
   officialPageUrl: string;
   thumbnailUrl: string | null;
+  /** Larger image for detail views; falls back to thumbnailUrl. */
+  imageUrl?: string | null;
   licenseStatus: string;
   matchStatus: "verified" | "search-entry";
   note: string;
+};
+
+export type StoryUnlock =
+  | { kind: "spot"; spotId: string }
+  | { kind: "badge"; badgeId: string }
+  | { kind: "progress"; count: number };
+
+export type StoryCategory = "spot" | "route" | "artist";
+
+export type Story = {
+  id: string;
+  category: StoryCategory;
+  title: string;
+  body: string[];
+  unlock: StoryUnlock;
+  /** Spot whose print illustrates the story. */
+  imageSpotId?: string;
 };

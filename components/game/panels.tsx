@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import clsx from "clsx";
 import type { User } from "@supabase/supabase-js";
-import type { Franchise, ProgressEntry, RouteBadge, Series } from "@/lib/types";
+import type { Franchise, ProgressEntry, Series } from "@/lib/types";
 import type { ArtworkRegistryRecord } from "@/lib/types";
-import { routeCompletion } from "@/lib/game";
+import { SEASON_LABEL } from "@/lib/game";
 import { ArtCard } from "@/components/game/art-card";
 import { IconClose, IconLock } from "@/components/game/icons";
 
-function PanelShell({
+export function PanelShell({
   title,
   kicker,
   onClose,
@@ -71,6 +71,7 @@ export function CollectionBook({
 }) {
   const [filter, setFilter] = useState<BookFilter>("all");
   const [route, setRoute] = useState("all");
+  const [season, setSeason] = useState<"all" | keyof typeof SEASON_LABEL>("all");
   const routes = ["all", ...new Set(series.spots.map((spot) => spot.route))];
   const collectedCount = series.spots.filter((spot) => progress[spot.id]?.collected).length;
 
@@ -78,6 +79,7 @@ export function CollectionBook({
     const isCollected = Boolean(progress[spot.id]?.collected);
     if (filter === "collected" && !isCollected) return false;
     if (filter === "missing" && isCollected) return false;
+    if (season !== "all" && spot.season !== season) return false;
     return route === "all" || spot.route === route;
   });
 
@@ -96,6 +98,13 @@ export function CollectionBook({
           </button>
         ))}
         <span className="chip-divider" aria-hidden="true" />
+        {(["all", "spring", "summer", "autumn", "winter"] as const).map((value) => (
+          <button key={value} type="button" className={clsx("chip", `chip--${value}`, season === value && "is-on")} onClick={() => setSeason(value)}>
+            {value === "all" ? "四季" : SEASON_LABEL[value]}
+          </button>
+        ))}
+      </div>
+      <div className="chip-scroll" aria-label="路線">
         {routes.map((value) => (
           <button key={value} type="button" className={clsx("chip", route === value && "is-on")} onClick={() => setRoute(value)}>
             {value === "all" ? "所有路線" : value}
@@ -128,44 +137,6 @@ export function CollectionBook({
         })}
         {visible.length === 0 ? <p className="empty-note">這個分類還沒有景點。</p> : null}
       </div>
-    </PanelShell>
-  );
-}
-
-export function BadgesPanel({
-  badges,
-  progress,
-  onClose
-}: {
-  badges: RouteBadge[];
-  progress: Record<string, ProgressEntry>;
-  onClose: () => void;
-}) {
-  const doneCount = badges.filter((badge) => routeCompletion(badge, progress).done).length;
-  return (
-    <PanelShell title="路線徽章" kicker={`已獲得 ${doneCount} / ${badges.length}`} onClose={onClose}>
-      <ul className="badge-list">
-        {badges.map((badge) => {
-          const completion = routeCompletion(badge, progress);
-          return (
-            <li key={badge.id} className={clsx("badge-row", completion.done && "is-done")}>
-              <div className="badge-emblem" aria-hidden="true">
-                <span>{badge.title.slice(0, 2)}</span>
-              </div>
-              <div className="badge-info">
-                <strong>{badge.title}</strong>
-                <p>{badge.description}</p>
-                <div className="badge-bar" aria-hidden="true">
-                  <span style={{ width: `${completion.ratio * 100}%` }} />
-                </div>
-              </div>
-              <span className="badge-count">
-                {completion.collected}/{completion.total}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
     </PanelShell>
   );
 }
@@ -289,7 +260,7 @@ export function SettingsPanel({
           )}
         </div>
         <p className="settings-credit">
-          圖版來源：The Metropolitan Museum of Art Open Access（CC0）。底圖：OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors。
+          圖版：Brooklyn Museum 等館藏，經 Wikimedia Commons 提供（公有領域）。景點座標參考維基百科。底圖：OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors。
         </p>
       </section>
     </PanelShell>
