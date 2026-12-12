@@ -1,0 +1,374 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { User } from "@supabase/supabase-js";
+import { artworkRegistryBySpotId } from "@/lib/artwork-registry";
+import { franchises, seriesCollection } from "@/lib/data";
+import type { ProgressEntry, ProgressState, Spot } from "@/lib/types";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { haversineMeters } from "@/lib/utils";
+import {
+  getMetSearchUrl,
+  getSeries,
+  getSpotState,
+  loadProgress,
+  POINTS_COLLECT,
+  POINTS_PHOTO,
+  routeCompletion,
+  saveProgress,
+  type UserPosition
+} from "@/lib/game";
+import { GameMap, type MapSpot } from "@/components/game/game-map";
+import { TopHud, type PanelId } from "@/components/game/top-hud";
+import { SpotSheet } from "@/components/game/spot-sheet";
+import { BadgesPanel, CollectionBook, SettingsPanel } from "@/components/game/panels";
+import { CelebrationOverlay, SplashScreen, Toast, type Celebration } from "@/components/game/overlays";
+import { IconExpand, IconLocate } from "@/components/game/icons";
+
+const TOKYO_STATION: UserPosition = { lat: 35.6812, lng: 139.7671 };
+
+export function ExplorerApp() {
+  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
+  const [selectedSeriesId, setSelectedSeriesId] = useState(seriesCollection[0].id);
+  const [selectedSpotId, setSelectedSpotId] = useState(seriesCollection[0].spots[0]?.id ?? "");
+  const [progress, setProgress] = useState<ProgressState>({});
+  const [userPosition, setUserPosition] = useState<UserPosition | null>(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authMessage, setAuthMessage] = useState("目前為本機模式，進度只存在這台裝置。");
+  const [isUploading, setIsUploading] = useState(false);
+  const [recenterToken, setRecenterToken] = useState(0);
+  const [panel, setPanel] = useState<PanelId | null>(null);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [celebration, setCelebration] = useState<Celebration | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [shakeKey, setShakeKey] = useState(0);
+  const watchIdRef = useRef<number | null>(null);
+
+  const notify = useCallback((text: string) => setToast({ id: Date.now(), text }), []);
+  const clearToast = useCallback(() => setToast(null), []);
+
+  useEffect(() => {
+    setProgress(loadProgress());
+  }, []);
+
+  useEffect(() => () => {
+    if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
+  }, []);
+
+  // ----- Supabase auth & cloud progress -----
+  useEffect(() => {
+    if (!supabase) return;
+    setAuthMessage("尚未登入。登入後收藏與照片會同步到雲端。");
+    let mounted = true;
+    void supabase.auth.getSession().then(({ data }) => mounted && setAuthUser(data.session?.user ?? null));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setAuthUser(session?.user ?? null));
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [supabase]);
+
+  useEffect(() => {
+    if (!supabase || !authUser) return;
+    void (async () => {
+      const { error: profileError } = await supabase.from("profiles").upsert({ id: authUser.id, display_name: authUser.email ?? null });
+      if (profileError) console.error(profileError);
+
+      const { data: collections } = await supabase.from("collections").select("spot_id,distance_m").eq("user_id", authUser.id);
+      const { data: photos } = await supabase.from("photo_submissions").select("spot_id").eq("user_id", authUser.id);
+      const next: ProgressState = {};
+      for (const item of seriesCollection) next[item.id] = {};
+      const seriesOf = (spotId: string) => seriesCollection.find((item) => item.spots.some((spot) => spot.id === spotId));
+      collections?.forEach((row) => {
+        const owner = seriesOf(row.spot_id);
+        if (owner) next[owner.id][row.spot_id] = { collected: true, photographed: false, lastDistanceM: row.distance_m ?? undefined };
+      });
+      photos?.forEach((row) => {
+        const owner = seriesOf(row.spot_id);
+        if (owner) next[owner.id][row.spot_id] = { ...(next[owner.id][row.spot_id] ?? {}), collected: true, photographed: true };
+      });
+      setProgress(next);
+      saveProgress(next);
+      setAuthMessage(`已登入 ${authUser.email ?? ""}，收藏會同步到雲端。`);
+    })();
+  }, [supabase, authUser]);
+
+  // ----- Derived game state -----
+  const series = useMemo(() => getSeries(selectedSeriesId), [selectedSeriesId]);
+  const seriesProgress = useMemo(() => progress[selectedSeriesId] ?? {}, [progress, selectedSeriesId]);
+  const spotIndex = Math.max(0, series.spots.findIndex((spot) => spot.id === selectedSpotId));
+  const selectedSpot = series.spots[spotIndex];
+
+  const distanceTo = useCallback(
+    (spot: Spot) => (userPosition ? haversineMeters(userPosition.lat, userPosition.lng, spot.lat, spot.lng) : null),
+    [userPosition]
+  );
+
+  const mapSpots = useMemo<MapSpot[]>(
+    () =>
+      series.spots.map((spot) => ({
+        spot,
+        state: getSpotState(seriesProgress[spot.id], distanceTo(spot), spot.radiusM),
+        thumbnailUrl: artworkRegistryBySpotId[spot.id]?.thumbnailUrl ?? null
+      })),
+    [series, seriesProgress, distanceTo]
+  );
+
+  const stats = useMemo(() => {
+    const collected = series.spots.filter((spot) => seriesProgress[spot.id]?.collected).length;
+    const photographed = series.spots.filter((spot) => seriesProgress[spot.id]?.photographed).length;
+    const badgesDone = series.routeBadges.filter((badge) => routeCompletion(badge, seriesProgress).done).length;
+    return { collected, photographed, badgesDone, score: collected * POINTS_COLLECT + photographed * POINTS_PHOTO };
+  }, [series, seriesProgress]);
+
+  const selectedDistance = selectedSpot ? distanceTo(selectedSpot) : null;
+  const selectedState = selectedSpot ? getSpotState(seriesProgress[selectedSpot.id], selectedDistance, selectedSpot.radiusM) : "locked";
+  const selectedArtwork = selectedSpot ? artworkRegistryBySpotId[selectedSpot.id] : undefined;
+
+  // ----- Actions -----
+  function writeProgress(spotId: string, patch: Partial<ProgressEntry>) {
+    const current = seriesProgress[spotId] ?? { collected: false, photographed: false };
+    const nextSeries = { ...seriesProgress, [spotId]: { ...current, ...patch } };
+    const next: ProgressState = { ...progress, [selectedSeriesId]: nextSeries };
+    setProgress(next);
+    saveProgress(next);
+    // A badge newly completed by this change, if any.
+    return series.routeBadges.find(
+      (badge) => badge.requiredSpotIds.includes(spotId) && routeCompletion(badge, nextSeries).done && !routeCompletion(badge, seriesProgress).done
+    );
+  }
+
+  async function syncCollection(spot: Spot, distanceM: number | null) {
+    if (!supabase || !authUser) return;
+    const { error } = await supabase.from("collections").upsert(
+      {
+        user_id: authUser.id,
+        spot_id: spot.id,
+        collected_lat: userPosition?.lat ?? null,
+        collected_lng: userPosition?.lng ?? null,
+        distance_m: distanceM === null ? null : Math.round(distanceM),
+        method: userPosition ? "gps" : "manual"
+      },
+      { onConflict: "user_id,spot_id" }
+    );
+    if (error) {
+      console.error(error);
+      notify(`雲端同步失敗：${error.message}`);
+    }
+  }
+
+  async function collect(spot: Spot) {
+    const distance = distanceTo(spot);
+    if (distance !== null && distance > spot.radiusM) {
+      setShakeKey((value) => value + 1);
+      notify(`還差 ${Math.round(distance - spot.radiusM)} m，再走近一點！`);
+      return;
+    }
+    const badge = writeProgress(spot.id, { collected: true, lastDistanceM: distance === null ? undefined : Math.round(distance) });
+    setCelebration({ spot, thumbnailUrl: artworkRegistryBySpotId[spot.id]?.thumbnailUrl ?? null, points: POINTS_COLLECT, kind: "collect", badge });
+    if (distance === null) notify("尚未定位，這次以手動模式收集。");
+    await syncCollection(spot, distance);
+  }
+
+  async function submitPhoto(file: File, spot: Spot) {
+    const wasCollected = Boolean(seriesProgress[spot.id]?.collected);
+    const finish = () => {
+      const badge = writeProgress(spot.id, { collected: true, photographed: true });
+      setCelebration({
+        spot,
+        thumbnailUrl: artworkRegistryBySpotId[spot.id]?.thumbnailUrl ?? null,
+        points: POINTS_PHOTO + (wasCollected ? 0 : POINTS_COLLECT),
+        kind: "photo",
+        badge
+      });
+    };
+
+    if (!supabase || !authUser) {
+      finish();
+      notify("本機模式：已記錄拍照，照片未上傳。");
+      return;
+    }
+
+    setIsUploading(true);
+    const path = `${authUser.id}/${spot.id}/${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
+    const { error: uploadError } = await supabase.storage.from("spot-photos").upload(path, file, { cacheControl: "3600", upsert: false });
+    if (uploadError) {
+      notify(`照片上傳失敗：${uploadError.message}`);
+      setIsUploading(false);
+      return;
+    }
+    const { error: insertError } = await supabase.from("photo_submissions").insert({
+      user_id: authUser.id,
+      spot_id: spot.id,
+      image_path: path,
+      captured_at: new Date().toISOString(),
+      lat: userPosition?.lat ?? null,
+      lng: userPosition?.lng ?? null
+    });
+    setIsUploading(false);
+    if (insertError) {
+      notify(`照片記錄失敗：${insertError.message}`);
+      return;
+    }
+    finish();
+    await syncCollection(spot, distanceTo(spot));
+  }
+
+  function locate() {
+    if (!navigator.geolocation) {
+      notify("這個瀏覽器不支援定位。");
+      return;
+    }
+    if (watchIdRef.current !== null) {
+      // Already tracking: just bring the player back into view.
+      setRecenterToken((value) => value + 1);
+      return;
+    }
+    setIsLocating(true);
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (position) => {
+        setIsLocating(false);
+        setUserPosition({ lat: position.coords.latitude, lng: position.coords.longitude });
+      },
+      () => {
+        setIsLocating(false);
+        if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+        notify("無法取得定位，請確認已允許位置權限。");
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+    );
+  }
+
+  function selectSpot(spotId: string) {
+    setSelectedSpotId(spotId);
+    setPanel(null);
+  }
+
+  function stepSpot(delta: number) {
+    const next = (spotIndex + delta + series.spots.length) % series.spots.length;
+    setSelectedSpotId(series.spots[next].id);
+  }
+
+  const heroUrl = artworkRegistryBySpotId[series.spots[0]?.id]?.thumbnailUrl ?? null;
+
+  return (
+    <main className="game">
+      <GameMap
+        spots={mapSpots}
+        selectedSpotId={selectedSpot?.id}
+        userPosition={userPosition}
+        onSelect={setSelectedSpotId}
+        recenterToken={recenterToken}
+      />
+      <div className="map-wash" aria-hidden="true" />
+
+      <TopHud
+        seriesTitle={series.title}
+        collected={stats.collected}
+        total={series.spots.length}
+        score={stats.score}
+        badgesDone={stats.badgesDone}
+        onOpen={setPanel}
+      />
+
+      <div className="map-fabs">
+        <button
+          type="button"
+          className={`fab${userPosition ? " is-active" : ""}${isLocating ? " is-busy" : ""}`}
+          onClick={locate}
+          aria-label="定位我的位置"
+        >
+          <IconLocate />
+        </button>
+        <button type="button" className="fab" onClick={() => setRecenterToken((value) => value + 1)} aria-label="顯示全部景點">
+          <IconExpand />
+        </button>
+      </div>
+
+      {selectedSpot ? (
+        <SpotSheet
+          spot={selectedSpot}
+          index={spotIndex}
+          total={series.spots.length}
+          state={selectedState}
+          distanceM={selectedDistance}
+          hasPosition={userPosition !== null}
+          thumbnailUrl={selectedArtwork?.thumbnailUrl ?? null}
+          officialUrl={selectedArtwork?.officialPageUrl ?? getMetSearchUrl(selectedSpot)}
+          expanded={sheetExpanded}
+          onExpandedChange={setSheetExpanded}
+          onPrev={() => stepSpot(-1)}
+          onNext={() => stepSpot(1)}
+          onCollect={() => void collect(selectedSpot)}
+          onPhoto={(file) => void submitPhoto(file, selectedSpot)}
+          isUploading={isUploading}
+          shakeKey={shakeKey}
+        />
+      ) : null}
+
+      {panel === "book" ? (
+        <CollectionBook
+          series={series}
+          progress={seriesProgress}
+          registry={artworkRegistryBySpotId}
+          selectedSpotId={selectedSpot?.id}
+          onPick={selectSpot}
+          onClose={() => setPanel(null)}
+        />
+      ) : null}
+      {panel === "badges" ? <BadgesPanel badges={series.routeBadges} progress={seriesProgress} onClose={() => setPanel(null)} /> : null}
+      {panel === "settings" ? (
+        <SettingsPanel
+          franchises={franchises}
+          enabledSeriesIds={seriesCollection.map((item) => item.id)}
+          selectedSeriesId={selectedSeriesId}
+          onSeriesChange={(seriesId) => {
+            setSelectedSeriesId(seriesId);
+            setSelectedSpotId(getSeries(seriesId).spots[0]?.id ?? "");
+            setPanel(null);
+          }}
+          hasSupabase={supabase !== null}
+          authUser={authUser}
+          authMessage={authMessage}
+          onSignIn={async (email) => {
+            if (!supabase) return;
+            const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } });
+            setAuthMessage(error ? `登入失敗：${error.message}` : "登入連結已寄出，請到信箱點擊完成登入。");
+          }}
+          onSignOut={async () => {
+            await supabase?.auth.signOut();
+            setAuthUser(null);
+            setAuthMessage("已登出。");
+          }}
+          onDemoLocation={() => {
+            if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
+            watchIdRef.current = null;
+            setUserPosition(TOKYO_STATION);
+            setPanel(null);
+            notify("已把你的位置設在東京站（示範用）。");
+          }}
+          onResetProgress={() => {
+            const next = { ...progress, [selectedSeriesId]: {} };
+            setProgress(next);
+            saveProgress(next);
+            notify("已清除本系列進度。");
+          }}
+          onShowIntro={() => {
+            setPanel(null);
+            setShowSplash(true);
+          }}
+          onClose={() => setPanel(null)}
+        />
+      ) : null}
+
+      {celebration ? <CelebrationOverlay celebration={celebration} onClose={() => setCelebration(null)} /> : null}
+      {showSplash ? (
+        <SplashScreen heroUrl={heroUrl} collected={stats.collected} total={series.spots.length} onStart={() => setShowSplash(false)} />
+      ) : null}
+      {toast ? <Toast key={toast.id} message={toast.text} onDone={clearToast} /> : null}
+    </main>
+  );
+}
