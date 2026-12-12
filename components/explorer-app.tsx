@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { localizeFranchises, localizeSeries } from "@/lib/i18n/localize";
 import { haversineMeters } from "@/lib/utils";
+import { extensionOf, shrinkPhoto } from "@/lib/photo";
 import {
   formatDistance,
   getMetSearchUrl,
@@ -81,8 +82,15 @@ export function ExplorerApp() {
     if (!supabase) return;
     setAuthStatus({ key: "auth.signedOut" });
     let mounted = true;
-    void supabase.auth.getSession().then(({ data }) => mounted && setAuthUser(data.session?.user ?? null));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setAuthUser(session?.user ?? null));
+    void supabase.auth.getSession().then(({ data }) => {
+      const next = data.session?.user ?? null;
+      if (mounted) setAuthUser((previous) => (previous?.id === next?.id ? previous : next));
+    });
+    // Token refreshes hand over a new user object; keep the old one so cloud sync runs once per sign-in.
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const next = session?.user ?? null;
+      setAuthUser((previous) => (previous?.id === next?.id ? previous : next));
+    });
     return () => {
       mounted = false;
       listener.subscription.unsubscribe();
@@ -95,24 +103,56 @@ export function ExplorerApp() {
       const { error: profileError } = await supabase.from("profiles").upsert({ id: authUser.id, display_name: authUser.email ?? null });
       if (profileError) console.error(profileError);
 
-      const { data: collections } = await supabase.from("collections").select("spot_id,distance_m").eq("user_id", authUser.id);
+      const { data: collections, error: collectionsError } = await supabase.from("collections").select("spot_id,distance_m").eq("user_id", authUser.id);
       const { data: photos } = await supabase.from("photo_submissions").select("spot_id").eq("user_id", authUser.id);
+      if (collectionsError) {
+        console.error(collectionsError);
+        notify(t("toast.syncFailed", { error: collectionsError.message }));
+        return;
+      }
+
+      // Start from what this device already has, so nothing collected while signed out is lost.
+      const local = loadProgress();
       const next: ProgressState = {};
-      for (const item of seriesCollection) next[item.id] = {};
+      for (const item of seriesCollection) next[item.id] = { ...(local[item.id] ?? {}) };
       const seriesOf = (spotId: string) => seriesCollection.find((item) => item.spots.some((spot) => spot.id === spotId));
+      const inCloud = new Set<string>();
       collections?.forEach((row) => {
         const spotId = normalizeSpotId(row.spot_id);
+        inCloud.add(spotId);
         const owner = seriesOf(spotId);
-        if (owner) next[owner.id][spotId] = { collected: true, photographed: false, lastDistanceM: row.distance_m ?? undefined };
+        if (!owner) return;
+        const existing = next[owner.id][spotId];
+        next[owner.id][spotId] = {
+          ...existing,
+          collected: true,
+          photographed: existing?.photographed ?? false,
+          lastDistanceM: existing?.lastDistanceM ?? row.distance_m ?? undefined
+        };
       });
       photos?.forEach((row) => {
         const spotId = normalizeSpotId(row.spot_id);
         const owner = seriesOf(spotId);
         if (owner) next[owner.id][spotId] = { ...(next[owner.id][spotId] ?? {}), collected: true, photographed: true };
       });
+
+      // Upload spots collected on this device that the cloud does not have yet.
+      const localOnly = Object.values(next)
+        .flatMap((entries) => Object.entries(entries))
+        .filter(([spotId, entry]) => entry.collected && !inCloud.has(spotId))
+        .map(([spotId, entry]) => ({ user_id: authUser.id, spot_id: spotId, distance_m: entry.lastDistanceM ?? null, method: "device" }));
+      if (localOnly.length > 0) {
+        const { error } = await supabase.from("collections").upsert(localOnly, { onConflict: "user_id,spot_id" });
+        if (error) {
+          console.error(error);
+          notify(t("toast.syncFailed", { error: error.message }));
+        }
+      }
+
       setProgress(next);
       saveProgress(next);
-      setAuthStatus({ key: "auth.signedIn", vars: { email: authUser.email ?? "" } });
+      const email = authUser.email ?? "";
+      setAuthStatus(localOnly.length > 0 ? { key: "auth.merged", vars: { email, count: String(localOnly.length) } } : { key: "auth.signedIn", vars: { email } });
     })();
   }, [supabase, authUser]);
 
@@ -239,8 +279,11 @@ export function ExplorerApp() {
     }
 
     setIsUploading(true);
-    const path = `${authUser.id}/${spot.id}/${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
-    const { error: uploadError } = await supabase.storage.from("spot-photos").upload(path, file, { cacheControl: "3600", upsert: false });
+    const photo = await shrinkPhoto(file);
+    const path = `${authUser.id}/${spot.id}/${Date.now()}.${photo.type === "image/jpeg" ? "jpg" : extensionOf(file)}`;
+    const { error: uploadError } = await supabase.storage
+      .from("spot-photos")
+      .upload(path, photo, { cacheControl: "3600", upsert: false, contentType: photo.type || undefined });
     if (uploadError) {
       notify(t("toast.uploadFailed", { error: uploadError.message }));
       setIsUploading(false);
@@ -398,10 +441,10 @@ export function ExplorerApp() {
           hasSupabase={supabase !== null}
           authUser={authUser}
           authMessage={t(authStatus.key, authStatus.vars)}
-          onSignIn={async (email) => {
+          onSignIn={async () => {
             if (!supabase) return;
-            const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } });
-            setAuthStatus(error ? { key: "auth.failed", vars: { error: error.message } } : { key: "auth.linkSent" });
+            const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
+            if (error) setAuthStatus({ key: "auth.failed", vars: { error: error.message } });
           }}
           onSignOut={async () => {
             await supabase?.auth.signOut();

@@ -31,7 +31,7 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 ```
 
-Then apply `supabase/schema.sql` and `supabase/seed-edo-spots.sql`. Sign-in uses email magic links.
+Then run `supabase/schema.sql` and then `supabase/seed-edo-spots.sql` in the Supabase SQL editor. Players sign in with Google: enable the Google provider under Authentication → Sign In / Providers, and add your site URL under Authentication → URL Configuration. Players can always play without signing in; signing in merges this device's progress into the cloud.
 
 ## Project layout
 

@@ -31,7 +31,7 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 ```
 
-その後 `supabase/schema.sql` と `supabase/seed-edo-spots.sql` を適用してください。ログインはメールのマジックリンクです。
+その後、Supabase の SQL Editor で `supabase/schema.sql`、`supabase/seed-edo-spots.sql` の順に実行します。ログインは Google です。Authentication → Sign In / Providers で Google を有効にし、Authentication → URL Configuration にサイトの URL を登録してください。ログインしなくても遊べます。ログインすると、この端末の進行状況がクラウドに統合されます。
 
 ## 構成
 

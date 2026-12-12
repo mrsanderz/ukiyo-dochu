@@ -100,6 +100,22 @@ create table if not exists public.user_badges (
   primary key (user_id, badge_id)
 );
 
+-- Catalog tables: anyone may read them, nobody may change them through the public API.
+alter table public.franchises enable row level security;
+alter table public.series enable row level security;
+alter table public.spots enable row level security;
+alter table public.spot_candidates enable row level security;
+alter table public.route_badges enable row level security;
+alter table public.route_badge_spots enable row level security;
+
+create policy "franchises_read" on public.franchises for select using (true);
+create policy "series_read" on public.series for select using (true);
+create policy "spots_read" on public.spots for select using (true);
+create policy "spot_candidates_read" on public.spot_candidates for select using (true);
+create policy "route_badges_read" on public.route_badges for select using (true);
+create policy "route_badge_spots_read" on public.route_badge_spots for select using (true);
+
+-- Player tables: each player sees and writes only their own rows.
 alter table public.profiles enable row level security;
 alter table public.collections enable row level security;
 alter table public.photo_submissions enable row level security;
@@ -132,8 +148,9 @@ for insert with check (auth.uid() = user_id);
 create policy "user_badges_select_own" on public.user_badges
 for select using (auth.uid() = user_id);
 
-insert into storage.buckets (id, name, public)
-values ('spot-photos', 'spot-photos', false)
+-- Private bucket for players' photos: 5 MB per file, images only.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('spot-photos', 'spot-photos', false, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'])
 on conflict (id) do nothing;
 
 create policy "spot_photos_upload_own" on storage.objects

@@ -167,7 +167,7 @@ export function SettingsPanel({
   hasSupabase: boolean;
   authUser: User | null;
   authMessage: string;
-  onSignIn: (email: string) => void;
+  onSignIn: () => void;
   onSignOut: () => void;
   onDemoLocation: () => void;
   onResetProgress: () => void;
@@ -175,7 +175,6 @@ export function SettingsPanel({
   onClose: () => void;
 }) {
   const { t, locale, setLocale } = useI18n();
-  const [email, setEmail] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
@@ -227,20 +226,14 @@ export function SettingsPanel({
               </button>
             </div>
           ) : (
-            <form
-              className="settings-row"
-              onSubmit={(event) => {
-                event.preventDefault();
-                onSignIn(email);
-              }}
-            >
-              <input className="text-input" type="email" required placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />
-              <button type="submit" className="pill-btn pill-btn--primary">
-                {t("settings.sendLink")}
+            <div className="settings-row">
+              <button type="button" className="pill-btn pill-btn--primary" onClick={onSignIn}>
+                {t("settings.google")}
               </button>
-            </form>
+            </div>
           )
         ) : null}
+        {hasSupabase ? <p className="settings-note">{t("settings.privacy")}</p> : null}
       </section>
 
       <section className="settings-section">

@@ -31,7 +31,7 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 ```
 
-再套用 `supabase/schema.sql` 和 `supabase/seed-edo-spots.sql`。登入使用 email magic link。
+再到 Supabase 的 SQL Editor 依序執行 `supabase/schema.sql` 和 `supabase/seed-edo-spots.sql`。玩家用 Google 登入：在 Authentication → Sign In / Providers 啟用 Google，並在 Authentication → URL Configuration 填入網站網址。不登入也能玩；登入時會把這台裝置的進度合併到雲端。
 
 ## 專案結構
 
