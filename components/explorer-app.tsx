@@ -43,6 +43,9 @@ function artworkImage(spotId: string) {
 
 type AuthStatus = { key: MessageKey; vars?: Record<string, string> };
 
+/** Beyond this distance from every spot the player is not in Tokyo, and the game says so instead of flying away. */
+const FAR_FROM_SPOTS_M = 30_000;
+
 export function ExplorerApp() {
   const { t, locale } = useI18n();
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
@@ -55,6 +58,7 @@ export function ExplorerApp() {
   const [authStatus, setAuthStatus] = useState<AuthStatus>({ key: "auth.local" });
   const [isUploading, setIsUploading] = useState(false);
   const [recenterToken, setRecenterToken] = useState(0);
+  const [focusPlayerToken, setFocusPlayerToken] = useState(0);
   const [panel, setPanel] = useState<PanelId | null>(null);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
@@ -200,9 +204,16 @@ export function ExplorerApp() {
     const candidates = series.spots.filter((spot) => !seriesProgress[spot.id]?.collected);
     const pool = candidates.length > 0 ? candidates : series.spots;
     const nearest = pool.reduce((best, spot) => ((distanceTo(spot) ?? Infinity) < (distanceTo(best) ?? Infinity) ? spot : best));
-    setSelectedSpotId(nearest.id);
     const meters = distanceTo(nearest);
-    if (meters !== null) notify(t("toast.nearest", { title: nearest.title, distance: formatDistance(meters) }));
+    if (meters === null) return;
+    if (meters > FAR_FROM_SPOTS_M) {
+      // Far from Tokyo: flying to a spot hundreds of km away only confuses. Show the spots and explain.
+      setRecenterToken((value) => value + 1);
+      notify(t("toast.farAway", { title: nearest.title, distance: formatDistance(meters) }));
+      return;
+    }
+    setSelectedSpotId(nearest.id);
+    notify(t("toast.nearest", { title: nearest.title, distance: formatDistance(meters) }));
   }, [userPosition, series, seriesProgress, distanceTo, notify, t]);
 
   // ----- Actions -----
@@ -332,8 +343,8 @@ export function ExplorerApp() {
       return;
     }
     if (watchIdRef.current !== null) {
-      // Already tracking: just bring the player back into view.
-      setRecenterToken((value) => value + 1);
+      // Already tracking: show the player where they are.
+      setFocusPlayerToken((value) => value + 1);
       return;
     }
     setIsLocating(true);
@@ -378,6 +389,7 @@ export function ExplorerApp() {
         userPosition={userPosition}
         onSelect={setSelectedSpotId}
         recenterToken={recenterToken}
+        focusPlayerToken={focusPlayerToken}
       />
       <div className="map-wash" aria-hidden="true" />
 

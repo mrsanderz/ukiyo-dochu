@@ -151,6 +151,7 @@ const zhHant = {
   "auth.signedOutDone": "已登出。",
 
   "toast.nearest": "離你最近的是「{title}」，約 {distance}。",
+  "toast.farAway": "你離最近的景點「{title}」約 {distance}。景點都在東京，要到現場才能收集，先翻翻收藏冊、讀讀故事吧。再按一次定位可以看自己的位置。",
   "toast.syncFailed": "雲端同步失敗：{error}",
   "toast.tooFar": "還差 {m} m，再走近一點！",
   "toast.manual": "尚未定位，這次以手動模式收集。",
@@ -315,6 +316,7 @@ const en: Messages = {
   "auth.signedOutDone": "Signed out.",
 
   "toast.nearest": "Nearest view: “{title}”, about {distance} away.",
+  "toast.farAway": "The nearest view, “{title}”, is about {distance} away. All the views are in Tokyo and can only be collected there, so browse the collection and stories for now. Tap locate again to see where you are.",
   "toast.syncFailed": "Cloud sync failed: {error}",
   "toast.tooFar": "{m} m to go. Get a little closer!",
   "toast.manual": "No location yet, so this one was collected manually.",
@@ -476,6 +478,7 @@ const ja: Messages = {
   "auth.signedOutDone": "ログアウトしました。",
 
   "toast.nearest": "一番近いのは「{title}」、約{distance}です。",
+  "toast.farAway": "一番近い名所「{title}」まで約{distance}です。名所はすべて東京にあり、現地でのみ収集できます。それまではコレクションやストーリーをどうぞ。もう一度位置ボタンを押すと現在地を表示します。",
   "toast.syncFailed": "クラウド同期に失敗：{error}",
   "toast.tooFar": "あと {m} m。もう少し近づこう！",
   "toast.manual": "位置情報がないため、今回は手動で収集しました。",

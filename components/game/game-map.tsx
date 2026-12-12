@@ -61,13 +61,15 @@ export function GameMap({
   selectedSpotId,
   userPosition,
   onSelect,
-  recenterToken
+  recenterToken,
+  focusPlayerToken
 }: {
   spots: MapSpot[];
   selectedSpotId?: string;
   userPosition: UserPosition | null;
   onSelect: (spotId: string) => void;
   recenterToken: number;
+  focusPlayerToken: number;
 }) {
   const { t, locale } = useI18n();
   const localeRef = useRef(locale);
@@ -82,6 +84,8 @@ export function GameMap({
   onSelectRef.current = onSelect;
   const spotsRef = useRef(spots);
   spotsRef.current = spots;
+  const userPositionRef = useRef(userPosition);
+  userPositionRef.current = userPosition;
   // The map loads asynchronously; drawing effects re-run once it is ready.
   const [mapReady, setMapReady] = useState(false);
 
@@ -97,7 +101,8 @@ export function GameMap({
         style: BASE_STYLE_URL,
         center: [139.77, 35.69],
         zoom: 11,
-        minZoom: 9,
+        // Low enough to see Tokyo from elsewhere in Japan.
+        minZoom: 4,
         maxZoom: 18,
         dragRotate: false,
         pitchWithRotate: false,
@@ -231,11 +236,29 @@ export function GameMap({
     if (!mapReady || !lib || !map || current.length === 0) return;
     const bounds = new lib.LngLatBounds();
     current.forEach((entry) => bounds.extend([entry.spot.lng, entry.spot.lat]));
-    if (userPosition) bounds.extend([userPosition.lng, userPosition.lat]);
+    // Include the player only when they are around the spots; someone in Sendai would push the view out to sea.
+    const player = userPositionRef.current;
+    if (player) {
+      const margin = 0.25;
+      const near =
+        player.lng > bounds.getWest() - margin &&
+        player.lng < bounds.getEast() + margin &&
+        player.lat > bounds.getSouth() - margin &&
+        player.lat < bounds.getNorth() + margin;
+      if (near) bounds.extend([player.lng, player.lat]);
+    }
     map.fitBounds(bounds, { padding: getUiPadding(), duration: recenterToken > 0 ? 800 : 0, maxZoom: 15 });
     // Only on load and explicit recenter; following the player is not wanted here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, recenterToken]);
+
+  // Show the player where they are (the locate button, pressed again).
+  useEffect(() => {
+    const map = mapRef.current;
+    const player = userPositionRef.current;
+    if (!mapReady || !map || !player || focusPlayerToken === 0) return;
+    map.flyTo({ center: [player.lng, player.lat], zoom: Math.max(map.getZoom(), 14), padding: getUiPadding(), duration: 900, essential: true });
+  }, [mapReady, focusPlayerToken]);
 
   return <div ref={containerRef} className="game-map" aria-label={t("map.label")} />;
 }

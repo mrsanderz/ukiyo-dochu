@@ -154,12 +154,13 @@ export function CelebrationOverlay({
 
 export function Toast({ message, onDone }: { message: string; onDone: () => void }) {
   useEffect(() => {
-    const timer = window.setTimeout(onDone, 3200);
+    // Longer messages stay up longer: about 12 characters a second, 3.2–9 s.
+    const timer = window.setTimeout(onDone, Math.min(9000, Math.max(3200, message.length * 80)));
     return () => window.clearTimeout(timer);
   }, [message, onDone]);
 
   return (
-    <div className="toast" role="status" aria-live="polite">
+    <div className="toast" role="status" aria-live="polite" onClick={onDone}>
       {message}
     </div>
   );
