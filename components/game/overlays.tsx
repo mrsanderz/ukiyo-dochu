@@ -152,15 +152,25 @@ export function CelebrationOverlay({
   );
 }
 
+/** Longer messages stay up longer: about 12 characters a second, 3.2–9 s. */
+function toastDuration(message: string) {
+  return Math.min(9000, Math.max(3200, message.length * 80));
+}
+
 export function Toast({ message, onDone }: { message: string; onDone: () => void }) {
   useEffect(() => {
-    // Longer messages stay up longer: about 12 characters a second, 3.2–9 s.
-    const timer = window.setTimeout(onDone, Math.min(9000, Math.max(3200, message.length * 80)));
+    const timer = window.setTimeout(onDone, toastDuration(message));
     return () => window.clearTimeout(timer);
   }, [message, onDone]);
 
   return (
-    <div className="toast" role="status" aria-live="polite" onClick={onDone}>
+    <div
+      className="toast"
+      role="status"
+      aria-live="polite"
+      onClick={onDone}
+      style={{ "--toast-ms": `${toastDuration(message)}ms` } as React.CSSProperties}
+    >
       {message}
     </div>
   );

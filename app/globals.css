@@ -2088,16 +2088,19 @@ a {
   left: 50%;
   top: calc(var(--safe-top) + 72px);
   translate: -50% 0;
-  max-width: calc(100% - 32px);
+  /* Without an explicit width, left: 50% caps a long message at half the screen. */
+  width: max-content;
+  max-width: min(440px, calc(100% - 32px));
   padding: 12px 18px;
   border-radius: 14px;
   background: var(--ink);
   color: var(--washi);
   font-size: 14px;
   font-weight: 500;
+  line-height: 1.55;
   box-shadow: var(--shadow-lg);
-  animation: toast 3.2s ease both;
-  pointer-events: none;
+  animation: toast var(--toast-ms, 3.2s) ease both;
+  cursor: pointer;
 }
 
 /* ---------- Desktop ---------- */

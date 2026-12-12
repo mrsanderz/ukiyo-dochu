@@ -234,9 +234,11 @@ export function SpotSheet({
           <a className="pill-btn" href={officialUrl} target="_blank" rel="noreferrer">
             <IconFrame size={18} /> {t("action.museum")}
           </a>
-          <button type="button" className="pill-btn" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
-            <IconCamera size={18} /> {t("action.upload")}
-          </button>
+          {collected || state === "in-range" ? (
+            <button type="button" className="pill-btn" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+              <IconCamera size={18} /> {t("action.upload")}
+            </button>
+          ) : null}
         </div>
 
         <p className="detail-footnote">

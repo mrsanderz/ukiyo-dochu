@@ -69,6 +69,8 @@ export function ExplorerApp() {
   const [readingStoryId, setReadingStoryId] = useState<string | null>(null);
   const watchIdRef = useRef<number | null>(null);
   const pendingNearestRef = useRef(false);
+  // A spot the player tried to collect before the first location fix; collected once the fix arrives.
+  const pendingCollectRef = useRef<string | null>(null);
 
   const notify = useCallback((text: string) => setToast({ id: Date.now(), text }), []);
   const clearToast = useCallback(() => setToast(null), []);
@@ -216,6 +218,55 @@ export function ExplorerApp() {
     notify(t("toast.nearest", { title: nearest.title, distance: formatDistance(meters) }));
   }, [userPosition, series, seriesProgress, distanceTo, notify, t]);
 
+  // A collect tapped before the first fix finishes once the fix arrives.
+  useEffect(() => {
+    if (!userPosition || !pendingCollectRef.current) return;
+    const spot = series.spots.find((entry) => entry.id === pendingCollectRef.current);
+    pendingCollectRef.current = null;
+    if (spot) void collect(spot);
+    // Runs on the new position only; collect reads the latest state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userPosition]);
+
+  // The phone's back button closes the topmost layer instead of leaving the game.
+  const closeTopLayer = () => {
+    if (readingStoryId) setReadingStoryId(null);
+    else if (celebration) setCelebration(null);
+    else if (panel) setPanel(null);
+    else if (sheetExpanded) setSheetExpanded(false);
+  };
+  const closeTopLayerRef = useRef(closeTopLayer);
+  closeTopLayerRef.current = closeTopLayer;
+  const layerKey = [readingStoryId && "story", celebration && "celebration", panel, sheetExpanded && "sheet"].filter(Boolean).join("|");
+  const historyArmedRef = useRef(false);
+  const ignorePopRef = useRef(false);
+  useEffect(() => {
+    if (layerKey && !historyArmedRef.current) {
+      window.history.pushState({ ukiyoLayer: true }, "");
+      historyArmedRef.current = true;
+    } else if (!layerKey && historyArmedRef.current) {
+      // Closed from the UI: drop the entry we added so back still leaves the page later.
+      historyArmedRef.current = false;
+      ignorePopRef.current = true;
+      window.history.back();
+    }
+  }, [layerKey]);
+  useEffect(() => {
+    const onPop = () => {
+      if (ignorePopRef.current) {
+        ignorePopRef.current = false;
+        // A layer opened while that back was in flight: give it an entry again.
+        if (historyArmedRef.current) window.history.pushState({ ukiyoLayer: true }, "");
+        return;
+      }
+      if (!historyArmedRef.current) return;
+      historyArmedRef.current = false;
+      closeTopLayerRef.current();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   // ----- Actions -----
   function writeProgress(spotId: string, patch: Partial<ProgressEntry>) {
     const current = seriesProgress[spotId] ?? { collected: false, photographed: false };
@@ -277,19 +328,39 @@ export function ExplorerApp() {
 
   async function collect(spot: Spot) {
     const distance = distanceTo(spot);
-    if (distance !== null && distance > spot.radiusM) {
-      setShakeKey((value) => value + 1);
-      notify(t("toast.tooFar", { m: Math.round(distance - spot.radiusM) }));
+    if (distance === null) {
+      // Collecting needs a location: ask for one, then come back here.
+      if (!navigator.geolocation) {
+        notify(t("toast.noGeo"));
+        return;
+      }
+      pendingCollectRef.current = spot.id;
+      notify(t("toast.checkingLocation"));
+      startWatching(false);
       return;
     }
-    const { badge, stories } = writeProgress(spot.id, { collected: true, lastDistanceM: distance === null ? undefined : Math.round(distance) });
+    if (distance > spot.radiusM) {
+      setShakeKey((value) => value + 1);
+      notify(
+        distance > FAR_FROM_SPOTS_M
+          ? t("toast.tooFarAway", { distance: formatDistance(distance) })
+          : t("toast.tooFar", { distance: formatDistance(distance - spot.radiusM) })
+      );
+      return;
+    }
+    const { badge, stories } = writeProgress(spot.id, { collected: true, lastDistanceM: Math.round(distance) });
     setCelebration({ spot, thumbnailUrl: artworkImage(spot.id), points: POINTS_COLLECT, kind: "collect", badge, stories });
-    if (distance === null) notify(t("toast.manual"));
     await syncCollection(spot, distance);
   }
 
   async function submitPhoto(file: File, spot: Spot) {
     const wasCollected = Boolean(seriesProgress[spot.id]?.collected);
+    const distance = distanceTo(spot);
+    if (!wasCollected && (distance === null || distance > spot.radiusM)) {
+      // A photo collects the spot too, so it needs the same visit.
+      notify(t("toast.photoLocked"));
+      return;
+    }
     const finish = () => {
       const { badge, stories } = writeProgress(spot.id, { collected: true, photographed: true });
       setCelebration({
@@ -344,21 +415,43 @@ export function ExplorerApp() {
     }
     if (watchIdRef.current !== null) {
       // Already tracking: show the player where they are.
-      setFocusPlayerToken((value) => value + 1);
+      if (userPosition) setFocusPlayerToken((value) => value + 1);
+      else notify(t("toast.checkingLocation"));
       return;
     }
+    startWatching(true);
+  }
+
+  function stopWatching() {
+    if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
+    watchIdRef.current = null;
+    pendingNearestRef.current = false;
+    pendingCollectRef.current = null;
+  }
+
+  function startWatching(jumpToNearest: boolean) {
+    if (jumpToNearest) pendingNearestRef.current = true;
+    if (watchIdRef.current !== null) return;
     setIsLocating(true);
-    pendingNearestRef.current = true;
+    let hasFix = false;
     watchIdRef.current = navigator.geolocation.watchPosition(
       (position) => {
+        hasFix = true;
         setIsLocating(false);
         setUserPosition({ lat: position.coords.latitude, lng: position.coords.longitude });
       },
-      () => {
+      (error) => {
         setIsLocating(false);
-        if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
-        watchIdRef.current = null;
-        notify(t("toast.geoDenied"));
+        if (error.code === 1) {
+          // PERMISSION_DENIED
+          stopWatching();
+          notify(t("toast.geoDenied"));
+          return;
+        }
+        // Weak signal (under tracks, between buildings). Once tracking, keep watching: the next fix updates the dot.
+        if (hasFix) return;
+        stopWatching();
+        notify(t("toast.geoWeak"));
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
@@ -487,8 +580,8 @@ export function ExplorerApp() {
             setAuthStatus({ key: "auth.signedOutDone" });
           }}
           onDemoLocation={() => {
-            if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
-            watchIdRef.current = null;
+            stopWatching();
+            setIsLocating(false);
             pendingNearestRef.current = true;
             setUserPosition(TOKYO_STATION);
             setPanel(null);
