@@ -160,3 +160,10 @@ with check (bucket_id = 'spot-photos' and auth.uid()::text = (storage.foldername
 create policy "spot_photos_select_own" on storage.objects
 for select to authenticated
 using (bucket_id = 'spot-photos' and auth.uid()::text = (storage.foldername(name))[1]);
+
+-- API access. Row level security above decides which rows; these grants decide which operations.
+grant usage on schema public to anon, authenticated;
+grant select on public.franchises, public.series, public.spots, public.spot_candidates, public.route_badges, public.route_badge_spots to anon, authenticated;
+grant select, insert, update on public.profiles, public.collections to authenticated;
+grant select, insert on public.photo_submissions to authenticated;
+grant select on public.user_badges to authenticated;
