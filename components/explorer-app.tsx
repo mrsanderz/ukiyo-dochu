@@ -20,6 +20,7 @@ import {
   loadProgress,
   normalizeSpotId,
   POINTS_COLLECT,
+  POINTS_VIEW,
   POINTS_PHOTO,
   routeCompletion,
   saveProgress,
@@ -30,8 +31,9 @@ import { TopHud, type PanelId } from "@/components/game/top-hud";
 import { SpotSheet } from "@/components/game/spot-sheet";
 import { CollectionBook, SettingsPanel } from "@/components/game/panels";
 import { StoriesPanel, StoryReader, storyKicker } from "@/components/game/stories";
-import { isStoryUnlocked, loadReadStories, newlyUnlockedStories, saveReadStories } from "@/lib/stories";
+import { isStoryUnlocked, loadReadStories, newlyUnlockedStories, saveReadStories, spotStories, tierDone } from "@/lib/stories";
 import { CelebrationOverlay, SplashScreen, Toast, type Celebration } from "@/components/game/overlays";
+import { ArtViewer } from "@/components/game/art-viewer";
 import { IconExpand, IconLocate } from "@/components/game/icons";
 
 const TOKYO_STATION: UserPosition = { lat: 35.6812, lng: 139.7671 };
@@ -67,6 +69,7 @@ export function ExplorerApp() {
   const [shakeKey, setShakeKey] = useState(0);
   const [readStoryIds, setReadStoryIds] = useState<Set<string>>(new Set());
   const [readingStoryId, setReadingStoryId] = useState<string | null>(null);
+  const [viewingSpotId, setViewingSpotId] = useState<string | null>(null);
   const watchIdRef = useRef<number | null>(null);
   const pendingNearestRef = useRef(false);
   // A spot the player tried to collect before the first location fix; collected once the fix arrives.
@@ -190,7 +193,8 @@ export function ExplorerApp() {
     const unreadStories = (series.stories ?? []).filter(
       (story) => isStoryUnlocked(story, { progress: seriesProgress, badges: series.routeBadges }) && !readStoryIds.has(story.id)
     ).length;
-    return { collected, photographed, unreadStories, score: collected * POINTS_COLLECT + photographed * POINTS_PHOTO };
+    const viewed = series.spots.filter((spot) => tierDone(seriesProgress[spot.id], "view")).length;
+    return { viewed, collected, photographed, unreadStories, score: viewed * POINTS_VIEW + collected * POINTS_COLLECT + photographed * POINTS_PHOTO };
   }, [series, seriesProgress, readStoryIds]);
 
   const saveCode = useMemo(() => encodeSaveCode(progress, readStoryIds), [progress, readStoryIds]);
@@ -232,12 +236,13 @@ export function ExplorerApp() {
   const closeTopLayer = () => {
     if (readingStoryId) setReadingStoryId(null);
     else if (celebration) setCelebration(null);
+    else if (viewingSpotId) setViewingSpotId(null);
     else if (panel) setPanel(null);
     else if (sheetExpanded) setSheetExpanded(false);
   };
   const closeTopLayerRef = useRef(closeTopLayer);
   closeTopLayerRef.current = closeTopLayer;
-  const layerKey = [readingStoryId && "story", celebration && "celebration", panel, sheetExpanded && "sheet"].filter(Boolean).join("|");
+  const layerKey = [readingStoryId && "story", celebration && "celebration", viewingSpotId && "viewer", panel, sheetExpanded && "sheet"].filter(Boolean).join("|");
   const historyArmedRef = useRef(false);
   const ignorePopRef = useRef(false);
   useEffect(() => {
@@ -326,6 +331,14 @@ export function ExplorerApp() {
     }
   }
 
+  /** The 観 stage: finishing the viewing guide, from anywhere. */
+  function completeView(spot: Spot) {
+    setViewingSpotId(null);
+    if (tierDone(seriesProgress[spot.id], "view")) return;
+    const { badge, stories } = writeProgress(spot.id, { viewed: true });
+    setCelebration({ spot, thumbnailUrl: artworkImage(spot.id), points: POINTS_VIEW, kind: "view", badge, stories });
+  }
+
   async function collect(spot: Spot) {
     const distance = distanceTo(spot);
     if (distance === null) {
@@ -348,8 +361,10 @@ export function ExplorerApp() {
       );
       return;
     }
-    const { badge, stories } = writeProgress(spot.id, { collected: true, lastDistanceM: Math.round(distance) });
-    setCelebration({ spot, thumbnailUrl: artworkImage(spot.id), points: POINTS_COLLECT, kind: "collect", badge, stories });
+    const wasViewed = tierDone(seriesProgress[spot.id], "view");
+    const { badge, stories } = writeProgress(spot.id, { viewed: true, collected: true, lastDistanceM: Math.round(distance) });
+    const points = POINTS_COLLECT + (wasViewed ? 0 : POINTS_VIEW);
+    setCelebration({ spot, thumbnailUrl: artworkImage(spot.id), points, kind: "collect", badge, stories });
     await syncCollection(spot, distance);
   }
 
@@ -362,11 +377,11 @@ export function ExplorerApp() {
       return;
     }
     const finish = () => {
-      const { badge, stories } = writeProgress(spot.id, { collected: true, photographed: true });
+      const { badge, stories } = writeProgress(spot.id, { viewed: true, collected: true, photographed: true });
       setCelebration({
         spot,
         thumbnailUrl: artworkImage(spot.id),
-        points: POINTS_PHOTO + (wasCollected ? 0 : POINTS_COLLECT),
+        points: POINTS_PHOTO + (wasCollected ? 0 : POINTS_COLLECT) + (tierDone(seriesProgress[spot.id], "view") ? 0 : POINTS_VIEW),
         kind: "photo",
         badge,
         stories,
@@ -467,7 +482,8 @@ export function ExplorerApp() {
     setSelectedSpotId(series.spots[next].id);
   }
 
-  const selectedStory = (series.stories ?? []).find((story) => story.unlock.kind === "spot" && story.unlock.spotId === selectedSpot?.id);
+  const selectedStories = selectedSpot ? spotStories(series.stories ?? [], selectedSpot.id) : [];
+  const viewingSpot = viewingSpotId ? series.spots.find((spot) => spot.id === viewingSpotId) : undefined;
   const spotsById = useMemo(() => Object.fromEntries(series.spots.map((spot) => [spot.id, spot])), [series]);
   const readingStory = readingStoryId ? series.stories?.find((story) => story.id === readingStoryId) : undefined;
   const readingSpot = readingStory?.imageSpotId ? spotsById[readingStory.imageSpotId] : undefined;
@@ -527,8 +543,10 @@ export function ExplorerApp() {
           onPhoto={(file) => void submitPhoto(file, selectedSpot)}
           isUploading={isUploading}
           shakeKey={shakeKey}
-          story={selectedStory}
-          storyRead={selectedStory ? readStoryIds.has(selectedStory.id) : true}
+          viewed={tierDone(seriesProgress[selectedSpot.id], "view")}
+          onView={() => setViewingSpotId(selectedSpot.id)}
+          stories={selectedStories}
+          readIds={readStoryIds}
           onReadStory={openStory}
         />
       ) : null}
@@ -600,6 +618,15 @@ export function ExplorerApp() {
         />
       ) : null}
 
+      {viewingSpot ? (
+        <ArtViewer
+          spot={viewingSpot}
+          imageUrl={artworkImage(viewingSpot.id)}
+          viewed={tierDone(seriesProgress[viewingSpot.id], "view")}
+          onComplete={() => completeView(viewingSpot)}
+          onClose={() => setViewingSpotId(null)}
+        />
+      ) : null}
       {celebration ? (
         <CelebrationOverlay
           celebration={celebration}

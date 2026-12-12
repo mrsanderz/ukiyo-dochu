@@ -4,12 +4,13 @@ import type { ProgressEntry, ProgressState, RouteBadge, Spot } from "@/lib/types
 export const progressStorageKey = "ukiyo-dochu-progress-v2";
 export const metOpenAccessHubUrl = "https://www.metmuseum.org/hubs/open-access";
 
+export const POINTS_VIEW = 20;
 export const POINTS_COLLECT = 100;
 export const POINTS_PHOTO = 50;
 
 export type UserPosition = { lat: number; lng: number };
 
-export type SpotState = "locked" | "in-range" | "collected" | "photographed";
+export type SpotState = "locked" | "viewed" | "in-range" | "collected" | "photographed";
 
 export function getSeries(seriesId: string) {
   return seriesCollection.find((item) => item.id === seriesId) ?? seriesCollection[0];
@@ -69,6 +70,7 @@ export function getSpotState(entry: ProgressEntry | undefined, distanceM: number
   if (entry?.photographed) return "photographed";
   if (entry?.collected) return "collected";
   if (distanceM !== null && distanceM <= radiusM) return "in-range";
+  if (entry?.viewed) return "viewed";
   return "locked";
 }
 

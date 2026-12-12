@@ -2,8 +2,9 @@
 
 import { useRef } from "react";
 import clsx from "clsx";
-import type { Spot, Story } from "@/lib/types";
-import { formatDistance, getDirectionsUrl, POINTS_COLLECT, POINTS_PHOTO, type SpotState } from "@/lib/game";
+import type { SpotTier, Spot, Story } from "@/lib/types";
+import { formatDistance, getDirectionsUrl, POINTS_COLLECT, POINTS_PHOTO, POINTS_VIEW, type SpotState } from "@/lib/game";
+import { SPOT_TIERS } from "@/lib/stories";
 import { useI18n } from "@/lib/i18n/context";
 import { ArtCard } from "@/components/game/art-card";
 import {
@@ -12,8 +13,11 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconFrame,
+  IconLock,
   IconWalk
 } from "@/components/game/icons";
+
+const TIER_SEAL: Record<SpotTier, string> = { view: "観", collect: "収", photo: "写" };
 
 export function SpotSheet({
   spot,
@@ -32,8 +36,10 @@ export function SpotSheet({
   onPhoto,
   isUploading,
   shakeKey,
-  story,
-  storyRead,
+  viewed,
+  onView,
+  stories,
+  readIds,
   onReadStory
 }: {
   spot: Spot;
@@ -52,8 +58,11 @@ export function SpotSheet({
   onPhoto: (file: File) => void;
   isUploading: boolean;
   shakeKey: number;
-  story?: Story;
-  storyRead: boolean;
+  viewed: boolean;
+  onView: () => void;
+  /** The spot's three stories in stage order (観, 収, 写). */
+  stories: (Story | undefined)[];
+  readIds: Set<string>;
   onReadStory: (story: Story) => void;
 }) {
   const { t } = useI18n();
@@ -61,6 +70,7 @@ export function SpotSheet({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const collected = state === "collected" || state === "photographed";
   const photographed = state === "photographed";
+  const done: Record<SpotTier, boolean> = { view: viewed || collected, collect: collected, photo: photographed };
   const outOfRange = hasPosition && !collected && state !== "in-range";
   const rangeRatio = distanceM === null ? 0 : Math.min(1, spot.radiusM / Math.max(distanceM, 1));
 
@@ -104,6 +114,13 @@ export function SpotSheet({
     primary = (
       <button type="button" className="cta cta--photo" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
         <IconCamera size={20} /> {isUploading ? t("cta.uploading") : t("cta.photo", { points: POINTS_PHOTO })}
+      </button>
+    );
+  } else if (state !== "in-range" && !done.view) {
+    // Anyone, anywhere, can start with the print itself.
+    primary = (
+      <button type="button" className="cta cta--view" onClick={onView}>
+        <IconFrame size={20} /> {t("cta.view")} <small>+{POINTS_VIEW}</small>
       </button>
     );
   } else if (outOfRange) {
@@ -184,16 +201,27 @@ export function SpotSheet({
 
         <h3 className="detail-heading">{t("sheet.quests")}</h3>
         <ol className="quest-list">
-          <li className={clsx(collected && "is-done")}>
-            <span className="quest-check">{collected ? <IconCheck size={16} /> : "1"}</span>
+          <li className={clsx(done.view && "is-done")}>
+            <span className="quest-check">{done.view ? <IconCheck size={16} /> : TIER_SEAL.view}</span>
+            <div>
+              <strong>{t("quest.view")}</strong>
+              <p>{t("quest.viewText")}</p>
+              <button type="button" className="quest-action" onClick={onView}>
+                {done.view ? t("quest.viewAgain") : t("cta.view")}
+              </button>
+            </div>
+            <span className="quest-points">+{POINTS_VIEW}</span>
+          </li>
+          <li className={clsx(done.collect && "is-done")}>
+            <span className="quest-check">{done.collect ? <IconCheck size={16} /> : TIER_SEAL.collect}</span>
             <div>
               <strong>{t("quest.collect", { m: spot.radiusM })}</strong>
               <p>{spot.summary}</p>
             </div>
             <span className="quest-points">+{POINTS_COLLECT}</span>
           </li>
-          <li className={clsx(photographed && "is-done")}>
-            <span className="quest-check">{photographed ? <IconCheck size={16} /> : "2"}</span>
+          <li className={clsx(done.photo && "is-done")}>
+            <span className="quest-check">{done.photo ? <IconCheck size={16} /> : TIER_SEAL.photo}</span>
             <div>
               <strong>{t("quest.photo")}</strong>
               <p>{spot.modernPrompt}</p>
@@ -202,25 +230,44 @@ export function SpotSheet({
           </li>
         </ol>
 
-        {story ? (
-          collected ? (
-            <button type="button" className="story-teaser" onClick={() => onReadStory(story)}>
-              <span className="story-teaser-label">
-                {t("story.spot")}
-                {!storyRead ? <span className="new-tag">NEW</span> : null}
-              </span>
-              <strong>{story.title}</strong>
-              <span className="story-teaser-text">{story.body[0]}</span>
-              <span className="story-teaser-more">{t("story.readMore")}</span>
-            </button>
-          ) : (
-            <div className="story-teaser is-locked">
-              <span className="story-teaser-label">{t("story.spot")}</span>
-              <strong>{t("story.lockedTitle")}</strong>
-              <span className="story-teaser-text">{t("story.lockedText")}</span>
-            </div>
-          )
-        ) : null}
+        <h3 className="detail-heading">{t("story.spot")}</h3>
+        <div className="story-slots">
+          {SPOT_TIERS.map((tier, index) => {
+            const story = stories[index];
+            if (!story) return null;
+            const label = t("story.part", { n: index + 1, tier: t(`tier.${tier}` as const) });
+            if (story.pending) {
+              return (
+                <div key={story.id} className="story-teaser is-locked is-pending">
+                  <span className="story-teaser-label">{label}</span>
+                  <strong>{t("story.pendingTitle")}</strong>
+                  <span className="story-teaser-text">{t("story.pendingText")}</span>
+                </div>
+              );
+            }
+            if (!done[tier]) {
+              return (
+                <div key={story.id} className="story-teaser is-locked">
+                  <span className="story-teaser-label">
+                    <IconLock size={12} /> {label}
+                  </span>
+                  <strong>{t(`story.lock.${tier}` as const)}</strong>
+                </div>
+              );
+            }
+            return (
+              <button key={story.id} type="button" className="story-teaser" onClick={() => onReadStory(story)}>
+                <span className="story-teaser-label">
+                  {label}
+                  {!readIds.has(story.id) ? <span className="new-tag">NEW</span> : null}
+                </span>
+                <strong>{story.title}</strong>
+                <span className="story-teaser-text">{story.body[0]}</span>
+                <span className="story-teaser-more">{t("story.readMore")}</span>
+              </button>
+            );
+          })}
+        </div>
 
         <div className="tip-card">
           <span className="tip-label">{t("sheet.tip")}</span>

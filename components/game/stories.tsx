@@ -4,16 +4,20 @@ import { useEffect, useState } from "react";
 import clsx from "clsx";
 import type { ArtworkRegistryRecord, ProgressEntry, Series, Spot, Story, StoryCategory } from "@/lib/types";
 import { routeCompletion } from "@/lib/game";
-import { isStoryUnlocked } from "@/lib/stories";
+import { isStoryUnlocked, SPOT_TIERS } from "@/lib/stories";
 import { useI18n, type Translate } from "@/lib/i18n/context";
 import { PanelShell } from "@/components/game/panels";
 import { ArtCard } from "@/components/game/art-card";
 import { IconClose, IconLock, IconScroll } from "@/components/game/icons";
 
+const CATEGORY_ORDER: StoryCategory[] = ["spot", "route", "artist"];
+
 export function storyKicker(story: Story, spotsById: Record<string, Spot>, t: Translate) {
   if (story.unlock.kind === "spot") {
     const spot = spotsById[story.unlock.spotId];
-    return spot ? t("reader.kickerSpot", { number: Number(spot.number), title: spot.title }) : t("stories.tab.spot");
+    const tier = story.unlock.tier ?? "collect";
+    const part = t("story.part", { n: SPOT_TIERS.indexOf(tier) + 1, tier: t(`tier.${tier}` as const) });
+    return spot ? `${t("reader.kickerSpot", { number: Number(spot.number), title: spot.title })} · ${part}` : t("stories.tab.spot");
   }
   if (story.unlock.kind === "progress") return t("reader.kickerArtist", { n: story.unlock.count });
   return t("reader.kickerRoute");
@@ -21,7 +25,7 @@ export function storyKicker(story: Story, spotsById: Record<string, Spot>, t: Tr
 
 function unlockHint(story: Story, series: Series, t: Translate) {
   const unlock = story.unlock;
-  if (unlock.kind === "spot") return t("stories.hintSpot", { title: series.spots.find((spot) => spot.id === unlock.spotId)?.title ?? "" });
+  if (unlock.kind === "spot") return t(`story.lock.${unlock.tier ?? "collect"}` as const);
   if (unlock.kind === "badge") return t("stories.hintBadge", { title: series.routeBadges.find((badge) => badge.id === unlock.badgeId)?.title ?? "" });
   return t("stories.hintProgress", { n: unlock.count });
 }
@@ -42,7 +46,12 @@ export function StoriesPanel({
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const stories = series.stories ?? [];
+  // Stories still being written stay out of the list; spot stories read in spot order, then stage order.
+  const tierOrder = (story: Story) => (story.unlock.kind === "spot" ? SPOT_TIERS.indexOf(story.unlock.tier ?? "collect") : 0);
+  const spotOrder = (story: Story) => (story.unlock.kind === "spot" ? story.unlock.spotId : "");
+  const stories = (series.stories ?? [])
+    .filter((story) => !story.pending)
+    .sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) || spotOrder(a).localeCompare(spotOrder(b)) || tierOrder(a) - tierOrder(b));
   const [tab, setTab] = useState<StoryCategory>("spot");
   const [onlyUnlocked, setOnlyUnlocked] = useState(false);
   const context = { progress, badges: series.routeBadges };
@@ -82,7 +91,12 @@ export function StoriesPanel({
                       {spot ? <ArtCard spot={spot} thumbnailUrl={registry[spot.id]?.thumbnailUrl} locked={!unlocked} /> : null}
                     </span>
                     <span className="story-item-text">
-                      <small>{spot ? t("stories.viewLabel", { number: Number(spot.number), title: spot.title }) : t(`stories.tab.${story.category}` as const)}</small>
+                      <small>
+                        {spot ? t("stories.viewLabel", { number: Number(spot.number), title: spot.title }) : t(`stories.tab.${story.category}` as const)}
+                        {story.unlock.kind === "spot"
+                          ? ` · ${t("story.part", { n: tierOrder(story) + 1, tier: t(`tier.${story.unlock.tier ?? "collect"}` as const) })}`
+                          : null}
+                      </small>
                       <strong>{unlocked ? story.title : "？？？"}</strong>
                       <em>{unlocked ? story.body[0] : unlockHint(story, series, t)}</em>
                     </span>

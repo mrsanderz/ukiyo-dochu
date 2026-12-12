@@ -22,6 +22,8 @@ Stories teach while they entertain, so **accuracy comes first**.
 
 Story ids are `story-spot-NNN` (one per print), `story-route-<badgeId>` (route badges) and `story-artist-<count>` (collection milestones). Each translation entry is `[title, ...paragraphs]`.
 
+Each spot has three stories, one per stage: 観 view (no visit needed), 収 collect on site, 写 photograph. In play, paragraph 1 of `story-spot-NNN` is the 観 story and paragraph 2 is the 収 story (`story-spot-NNN-2`). The 写 story (`story-spot-NNN-3`) is still to be written: it shows as "being written" until it has text. See `lib/series/edo-stories.ts`.
+
 When you change a fact, **cite a source in the PR description**, such as a museum catalogue, an academic book or a reliable encyclopedia. If a detail is uncertain or disputed, say so in the story rather than stating it as fact. Please also check whether the same fact appears in the other two languages, and fix those too or mention them in the PR.
 
 The English and Japanese translations were first drafted with AI help. Reviews by native speakers are especially welcome.

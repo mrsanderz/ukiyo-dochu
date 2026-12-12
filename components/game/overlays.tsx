@@ -67,7 +67,7 @@ export type Celebration = {
   spot: Spot;
   thumbnailUrl: string | null;
   points: number;
-  kind: "collect" | "photo";
+  kind: "view" | "collect" | "photo";
   badge?: RouteBadge;
   /** Stories unlocked by this action. */
   stories?: Story[];
@@ -99,12 +99,15 @@ export function CelebrationOverlay({
         <div className="celebrate-art">
           <ArtCard spot={celebration.spot} thumbnailUrl={celebration.thumbnailUrl} />
           <span className="celebrate-stamp" aria-hidden="true">
-            {celebration.kind === "photo" ? "写" : "収"}
+            {celebration.kind === "photo" ? "写" : celebration.kind === "view" ? "観" : "収"}
           </span>
         </div>
-        <p className="celebrate-kicker">{celebration.kind === "photo" ? t("celebrate.photo") : t("celebrate.collected")}</p>
+        <p className="celebrate-kicker">
+          {celebration.kind === "photo" ? t("celebrate.photo") : celebration.kind === "view" ? t("celebrate.viewed") : t("celebrate.collected")}
+        </p>
         <h2>{celebration.spot.title}</h2>
         <p className="celebrate-points">+{celebration.points} pt</p>
+        {celebration.kind === "view" ? <p className="celebrate-next">{t("celebrate.viewedNext")}</p> : null}
         {celebration.badge ? (
           <div className="celebrate-badge">
             <span className="badge-emblem is-small" aria-hidden="true">

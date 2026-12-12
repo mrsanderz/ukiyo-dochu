@@ -1,4 +1,4 @@
-import type { ProgressEntry, RouteBadge, Story } from "@/lib/types";
+import type { ProgressEntry, RouteBadge, SpotTier, Story } from "@/lib/types";
 import { routeCompletion } from "@/lib/game";
 
 export const storyReadStorageKey = "ukiyo-dochu-stories-read-v1";
@@ -8,9 +8,26 @@ type Context = {
   badges: RouteBadge[];
 };
 
+/** Whether a spot has reached a stage. Later stages include the earlier ones. */
+export function tierDone(entry: ProgressEntry | undefined, tier: SpotTier) {
+  if (tier === "photo") return Boolean(entry?.photographed);
+  if (tier === "collect") return Boolean(entry?.collected || entry?.photographed);
+  return Boolean(entry?.viewed || entry?.collected || entry?.photographed);
+}
+
+export const SPOT_TIERS: SpotTier[] = ["view", "collect", "photo"];
+
+/** The three stories of a spot, in stage order (pending ones included, as slots). */
+export function spotStories(stories: Story[], spotId: string) {
+  return SPOT_TIERS.map((tier) =>
+    stories.find((story) => story.unlock.kind === "spot" && story.unlock.spotId === spotId && (story.unlock.tier ?? "collect") === tier)
+  );
+}
+
 export function isStoryUnlocked(story: Story, { progress, badges }: Context) {
+  if (story.pending) return false;
   const unlock = story.unlock;
-  if (unlock.kind === "spot") return Boolean(progress[unlock.spotId]?.collected);
+  if (unlock.kind === "spot") return tierDone(progress[unlock.spotId], unlock.tier ?? "collect");
   if (unlock.kind === "badge") {
     const badge = badges.find((item) => item.id === unlock.badgeId);
     return badge ? routeCompletion(badge, progress).done : false;

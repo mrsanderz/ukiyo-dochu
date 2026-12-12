@@ -68,6 +68,8 @@ export type Brand = {
 };
 
 export type ProgressEntry = {
+  /** Looked through the print's viewing guide. Needs no visit. */
+  viewed?: boolean;
   collected: boolean;
   photographed: boolean;
   lastDistanceM?: number;
@@ -86,8 +88,11 @@ export type ArtworkRegistryRecord = {
   note: string;
 };
 
+/** The three stages of a spot: 観 view the print anywhere, 収 collect it on site, 写 photograph today's scene. */
+export type SpotTier = "view" | "collect" | "photo";
+
 export type StoryUnlock =
-  | { kind: "spot"; spotId: string }
+  | { kind: "spot"; spotId: string; tier?: SpotTier }
   | { kind: "badge"; badgeId: string }
   | { kind: "progress"; count: number };
 
@@ -101,4 +106,8 @@ export type Story = {
   unlock: StoryUnlock;
   /** Spot whose print illustrates the story. */
   imageSpotId?: string;
+  /** Not written yet: shown as a slot, never unlocked. */
+  pending?: boolean;
+  /** Where translations live when this story is a part of another: paragraphs [from, to) of that story. */
+  source?: { id: string; from: number; to?: number };
 };

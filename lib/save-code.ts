@@ -4,12 +4,13 @@ import type { ProgressState } from "@/lib/types";
 /**
  * Save codes: the player's progress as a short text they can copy to another device.
  *
- * Layout (version 1), then base64url with the prefix "UD1-":
+ * Layout (version 2), then base64url with the prefix "UD1-":
  *   version byte
  *   for each series in `seriesCollection` order:
  *     spot count (u16), story count (u16)
- *     collected bits, photographed bits (one bit per spot, in `series.spots` order)
+ *     collected bits, photographed bits, viewed bits (one bit per spot, in `series.spots` order)
  *     read bits (one bit per story, in `series.stories` order)
+ * Version 1 is the same without the viewed bits; it still loads.
  *   Fletcher-16 checksum (u16) of everything before it
  *
  * Bits are matched to spots and stories by position, so new spots, stories and series
@@ -17,7 +18,7 @@ import type { ProgressState } from "@/lib/types";
  */
 
 const PREFIX = "UD1-";
-const VERSION = 1;
+const VERSION = 2;
 
 export type SaveData = { progress: ProgressState; readStoryIds: Set<string> };
 
@@ -61,6 +62,7 @@ export function encodeSaveCode(progress: ProgressState, readStoryIds: Set<string
     bytes.push(series.spots.length >> 8, series.spots.length & 255, stories.length >> 8, stories.length & 255);
     bytes.push(...packBits(series.spots.map((spot) => Boolean(entries[spot.id]?.collected))));
     bytes.push(...packBits(series.spots.map((spot) => Boolean(entries[spot.id]?.photographed))));
+    bytes.push(...packBits(series.spots.map((spot) => Boolean(entries[spot.id]?.viewed))));
     bytes.push(...packBits(stories.map((story) => readStoryIds.has(story.id))));
   }
   const sum = fletcher16(bytes, bytes.length);
@@ -78,7 +80,9 @@ export function decodeSaveCode(code: string): SaveData | null {
   } catch {
     return null;
   }
-  if (bytes.length < 3 || bytes[0] !== VERSION) return null;
+  const version = bytes[0];
+  if (bytes.length < 3 || (version !== 1 && version !== 2)) return null;
+  const spotArrays = version === 1 ? 2 : 3;
   const body = bytes.length - 2;
   if (fletcher16(bytes, body) !== ((bytes[body] << 8) | bytes[body + 1])) return null;
 
@@ -93,19 +97,22 @@ export function decodeSaveCode(code: string): SaveData | null {
     offset += 4;
     const spotBytes = Math.ceil(spotCount / 8);
     const storyBytes = Math.ceil(storyCount / 8);
-    if (offset + spotBytes * 2 + storyBytes > body) return null;
+    if (offset + spotBytes * spotArrays + storyBytes > body) return null;
 
     const entries: ProgressState[string] = {};
     series.spots.slice(0, spotCount).forEach((spot, index) => {
       const collected = readBit(bytes, offset, index);
       const photographed = readBit(bytes, offset + spotBytes, index);
-      if (collected || photographed) entries[spot.id] = { collected: collected || photographed, photographed };
+      const viewed = spotArrays === 3 && readBit(bytes, offset + spotBytes * 2, index);
+      if (collected || photographed || viewed) {
+        entries[spot.id] = { collected: collected || photographed, photographed, ...(viewed ? { viewed: true } : {}) };
+      }
     });
     (series.stories ?? []).slice(0, storyCount).forEach((story, index) => {
-      if (readBit(bytes, offset + spotBytes * 2, index)) readStoryIds.add(story.id);
+      if (readBit(bytes, offset + spotBytes * spotArrays, index)) readStoryIds.add(story.id);
     });
     progress[series.id] = entries;
-    offset += spotBytes * 2 + storyBytes;
+    offset += spotBytes * spotArrays + storyBytes;
   }
   return { progress, readStoryIds };
 }
@@ -119,6 +126,7 @@ export function mergeProgress(current: ProgressState, incoming: ProgressState): 
       const existing = merged[spotId];
       merged[spotId] = {
         ...existing,
+        ...(existing?.viewed || entry.viewed ? { viewed: true } : {}),
         collected: Boolean(existing?.collected || entry.collected),
         photographed: Boolean(existing?.photographed || entry.photographed)
       };

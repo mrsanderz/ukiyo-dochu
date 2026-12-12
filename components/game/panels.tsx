@@ -120,6 +120,7 @@ export function CollectionBook({
         {visible.map((spot) => {
           const entry = progress[spot.id];
           const isCollected = Boolean(entry?.collected);
+          const isViewed = isCollected || Boolean(entry?.viewed);
           return (
             <button
               key={spot.id}
@@ -127,10 +128,15 @@ export function CollectionBook({
               className={clsx("book-card", isCollected && "is-collected", spot.id === selectedSpotId && "is-current")}
               onClick={() => onPick(spot.id)}
             >
-              <ArtCard spot={spot} thumbnailUrl={registry[spot.id]?.thumbnailUrl} locked={!isCollected} />
+              <ArtCard spot={spot} thumbnailUrl={registry[spot.id]?.thumbnailUrl} locked={!isViewed} />
               <span className="book-card-number">{spot.number}</span>
               {entry?.photographed ? <span className="book-card-star" aria-label={t("book.photographed")}>★</span> : null}
-              {!isCollected ? (
+              {isViewed && !isCollected ? (
+                <span className="book-card-seal" aria-label={t("book.viewed")}>
+                  観
+                </span>
+              ) : null}
+              {!isViewed ? (
                 <span className="book-card-lock" aria-hidden="true">
                   <IconLock size={16} />
                 </span>

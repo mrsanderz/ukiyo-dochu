@@ -38,8 +38,10 @@ export function localizeSeries(series: Series, locale: Locale, t: Translate): Se
       };
     }),
     stories: series.stories?.map((story) => {
-      const text = pack.stories[story.id];
-      return text ? { ...story, title: text[0], body: text.slice(1) } : story;
+      const text = pack.stories[story.source?.id ?? story.id];
+      if (!text) return story;
+      const body = story.source ? text.slice(1).slice(story.source.from, story.source.to) : text.slice(1);
+      return body.length > 0 ? { ...story, title: text[0], body } : story;
     })
   };
 }

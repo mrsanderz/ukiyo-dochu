@@ -437,4 +437,29 @@ export const edoArtistStories: Story[] = [
     "莫內、惠斯勒、新藝術運動的設計師們，都從廣重的畫裡得到啟發。你走完的這 119 景，曾經改變了世界看風景的方式。恭喜你，完成了整套名所江戶百景。"),
 ];
 
-export const edoStories: Story[] = [...edoSpotStories, ...edoRouteStories, ...edoArtistStories];
+// Each spot has three stories, one per stage: 観 (view the print), 収 (collect on site), 写 (photograph).
+// The two paragraphs written for each spot become the first two; the third is still being written.
+// Save codes match stories by position, so the parts are appended after the original list.
+const spotParts = edoSpotStories.map((story) => {
+  const unlock = story.unlock.kind === "spot" ? story.unlock : null;
+  if (!unlock) throw new Error(`${story.id} is not a spot story`);
+  const view: Story = { ...story, body: story.body.slice(0, 1), unlock: { ...unlock, tier: "view" }, source: { id: story.id, from: 0, to: 1 } };
+  const collect: Story = {
+    ...story,
+    id: `${story.id}-2`,
+    body: story.body.slice(1),
+    unlock: { ...unlock, tier: "collect" },
+    source: { id: story.id, from: 1 },
+    pending: story.body.length < 2
+  };
+  const photo: Story = { ...story, id: `${story.id}-3`, title: "", body: [], unlock: { ...unlock, tier: "photo" }, pending: true };
+  return { view, collect, photo };
+});
+
+export const edoStories: Story[] = [
+  ...spotParts.map((part) => part.view),
+  ...edoRouteStories,
+  ...edoArtistStories,
+  ...spotParts.map((part) => part.collect),
+  ...spotParts.map((part) => part.photo)
+];
