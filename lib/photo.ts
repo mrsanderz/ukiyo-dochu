@@ -29,3 +29,28 @@ export function extensionOf(file: File) {
   const match = /\.([a-z0-9]{1,5})$/i.exec(file.name);
   return match ? match[1].toLowerCase() : "jpg";
 }
+
+/**
+ * Keep the player's photo: the share sheet on phones (which offers "Save image"),
+ * otherwise a normal download.
+ */
+export async function savePhotoToDevice(file: File, baseName: string) {
+  const name = `${baseName}.${extensionOf(file)}`;
+  const named = new File([file], name, { type: file.type || "image/jpeg" });
+  if (typeof navigator.canShare === "function" && navigator.canShare({ files: [named] })) {
+    try {
+      await navigator.share({ files: [named] });
+      return;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+    }
+  }
+  const url = URL.createObjectURL(named);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

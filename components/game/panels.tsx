@@ -155,6 +155,9 @@ export function SettingsPanel({
   authMessage,
   onSignIn,
   onSignOut,
+  saveCode,
+  onImportSave,
+  onNotify,
   onDemoLocation,
   onResetProgress,
   onShowIntro,
@@ -169,6 +172,9 @@ export function SettingsPanel({
   authMessage: string;
   onSignIn: () => void;
   onSignOut: () => void;
+  saveCode: string;
+  onImportSave: (code: string) => void;
+  onNotify: (text: string) => void;
   onDemoLocation: () => void;
   onResetProgress: () => void;
   onShowIntro: () => void;
@@ -176,6 +182,7 @@ export function SettingsPanel({
 }) {
   const { t, locale, setLocale } = useI18n();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [importText, setImportText] = useState("");
 
   return (
     <PanelShell title={t("settings.title")} kicker={t("settings.kicker")} onClose={onClose}>
@@ -212,6 +219,54 @@ export function SettingsPanel({
             );
           })}
         </div>
+      </section>
+
+      <section className="settings-section">
+        <h3>{t("save.title")}</h3>
+        <p className="settings-note">{t("save.note")}</p>
+        <textarea className="save-code" readOnly value={saveCode} rows={3} onFocus={(event) => event.currentTarget.select()} aria-label={t("save.title")} />
+        <div className="settings-row">
+          <button
+            type="button"
+            className="pill-btn pill-btn--primary"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(saveCode);
+                onNotify(t("save.copied"));
+              } catch {
+                onNotify(t("save.copyFailed"));
+              }
+            }}
+          >
+            {t("save.copy")}
+          </button>
+        </div>
+        <form
+          className="save-import"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onImportSave(importText);
+            setImportText("");
+          }}
+        >
+          <label className="settings-note" htmlFor="save-import-input">
+            {t("save.importLabel")}
+          </label>
+          <div className="settings-row">
+            <input
+              id="save-import-input"
+              className="text-input"
+              value={importText}
+              onChange={(event) => setImportText(event.target.value)}
+              placeholder="UD1-…"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button type="submit" className="pill-btn" disabled={importText.trim() === ""}>
+              {t("save.import")}
+            </button>
+          </div>
+        </form>
       </section>
 
       <section className="settings-section">

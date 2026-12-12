@@ -46,6 +46,8 @@ Keep `{placeholders}` and `**bold**` markers exactly as they appear in the sourc
 
 ## Adding a new series
 
+**Save codes match spots and stories by position** (see `lib/save-code.ts`). Always add new spots, stories and series at the end of their lists, never in the middle, or players' existing save codes will load the wrong progress.
+
 The data model already supports several series per franchise (see `lib/types.ts` and `lib/data.ts`). Open an issue first so we can agree on the image sources and spot list. Only public-domain or openly licensed artwork can be used.
 
 ## Licenses of contributions

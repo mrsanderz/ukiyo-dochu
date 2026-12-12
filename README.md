@@ -11,7 +11,8 @@ A location-based collecting game built around ukiyo-e landscapes. Walk to the re
 - **8 route badges** linking spots across Tokyo
 - **Three languages**: Traditional Chinese, English and Japanese. The language is detected automatically and can be switched in-game.
 - Mobile-first game UI on a free vector basemap (MapLibre + OpenFreeMap) restyled in ukiyo-e colors
-- Works offline-first with `localStorage`; Supabase sign-in and sync are optional
+- No account needed: progress is saved in the browser, and a **save code** moves it to another device. Photos stay on the player's phone.
+- Self-hosters can optionally add Supabase for Google sign-in and cloud sync
 
 ## Quick start
 

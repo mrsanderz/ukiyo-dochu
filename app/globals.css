@@ -1318,6 +1318,36 @@ a {
   background: #fff;
 }
 
+.celebrate-save-photo {
+  display: block;
+  margin: 0 auto 12px;
+}
+
+.save-code {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--washi-3);
+  background: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  word-break: break-all;
+  resize: none;
+}
+
+.save-import {
+  margin-top: 14px;
+}
+
+.save-import .settings-note {
+  display: block;
+  margin-bottom: 6px;
+}
+
 .settings-credit {
   margin: 18px 0 0;
   font-size: 11px;

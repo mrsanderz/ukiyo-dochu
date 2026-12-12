@@ -11,6 +11,7 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import { localizeFranchises, localizeSeries } from "@/lib/i18n/localize";
 import { haversineMeters } from "@/lib/utils";
 import { extensionOf, shrinkPhoto } from "@/lib/photo";
+import { decodeSaveCode, encodeSaveCode, mergeProgress } from "@/lib/save-code";
 import {
   formatDistance,
   getMetSearchUrl,
@@ -186,6 +187,8 @@ export function ExplorerApp() {
     return { collected, photographed, unreadStories, score: collected * POINTS_COLLECT + photographed * POINTS_PHOTO };
   }, [series, seriesProgress, readStoryIds]);
 
+  const saveCode = useMemo(() => encodeSaveCode(progress, readStoryIds), [progress, readStoryIds]);
+
   const selectedDistance = selectedSpot ? distanceTo(selectedSpot) : null;
   const selectedState = selectedSpot ? getSpotState(seriesProgress[selectedSpot.id], selectedDistance, selectedSpot.radiusM) : "locked";
   const selectedArtwork = selectedSpot ? artworkRegistryBySpotId[selectedSpot.id] : undefined;
@@ -215,6 +218,22 @@ export function ExplorerApp() {
     );
     const stories = newlyUnlockedStories(series.stories ?? [], series.routeBadges, seriesProgress, nextSeries);
     return { badge, stories };
+  }
+
+  function importSave(code: string) {
+    const data = decodeSaveCode(code);
+    if (!data) {
+      notify(t("save.invalid"));
+      return;
+    }
+    const nextProgress = mergeProgress(progress, data.progress);
+    const nextRead = new Set([...readStoryIds, ...data.readStoryIds]);
+    setProgress(nextProgress);
+    saveProgress(nextProgress);
+    setReadStoryIds(nextRead);
+    saveReadStories(nextRead);
+    const collected = Object.values(nextProgress[selectedSeriesId] ?? {}).filter((entry) => entry.collected).length;
+    notify(t("save.loaded", { n: String(collected) }));
   }
 
   function openStory(story: Story) {
@@ -268,7 +287,8 @@ export function ExplorerApp() {
         points: POINTS_PHOTO + (wasCollected ? 0 : POINTS_COLLECT),
         kind: "photo",
         badge,
-        stories
+        stories,
+        photo: file
       });
     };
 
@@ -446,6 +466,9 @@ export function ExplorerApp() {
             const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
             if (error) setAuthStatus({ key: "auth.failed", vars: { error: error.message } });
           }}
+          saveCode={saveCode}
+          onImportSave={importSave}
+          onNotify={notify}
           onSignOut={async () => {
             await supabase?.auth.signOut();
             setAuthUser(null);

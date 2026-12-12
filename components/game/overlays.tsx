@@ -5,6 +5,7 @@ import type { RouteBadge, Spot, Story } from "@/lib/types";
 import { ArtCard } from "@/components/game/art-card";
 import { Rich, useI18n } from "@/lib/i18n/context";
 import { LOCALES } from "@/lib/i18n/locales";
+import { savePhotoToDevice } from "@/lib/photo";
 
 export function SplashScreen({
   heroUrl,
@@ -70,6 +71,8 @@ export type Celebration = {
   badge?: RouteBadge;
   /** Stories unlocked by this action. */
   stories?: Story[];
+  /** The photo the player just took, so they can keep it on their device. */
+  photo?: File;
 };
 
 export function CelebrationOverlay({
@@ -124,6 +127,15 @@ export function CelebrationOverlay({
               </button>
             ))}
           </div>
+        ) : null}
+        {celebration.photo ? (
+          <button
+            type="button"
+            className="pill-btn celebrate-save-photo"
+            onClick={() => celebration.photo && void savePhotoToDevice(celebration.photo, `ukiyo-dochu-${celebration.spot.number}`)}
+          >
+            {t("celebrate.savePhoto")}
+          </button>
         ) : null}
         <div className="celebrate-actions">
           {stories.length > 0 ? (
