@@ -377,6 +377,42 @@ export const edoSpotStories: Story[] = [
     "二代廣重後來與廣重的養女阿辰分開，移居橫濱，以描繪開港後的西洋風景聞名。阿辰再嫁的丈夫，則成了三代廣重。"),
 ];
 
+// 写 stories: then and now — what survives, what changed, and what to look for when you photograph the place today.
+// Written in batches; a spot without one shows its third story as "being written".
+// Sources checked for each batch are listed in the pull request or commit that adds it.
+export const edoPhotoStories: Record<number, [title: string, ...body: string[]]> = {
+  1: ["長了翅膀的麒麟",
+    "今天的日本橋是 1911 年完成的石造雙拱橋，也是這座橋的第二十代。橋上的青銅麒麟多了一對翅膀：傳說中的麒麟本來沒有翼，這裡特地加上，寓意從道路的起點飛向全國。橋柱上的「日本橋」三個字，出自末代將軍德川慶喜之手。",
+    "1963 年，首都高速公路蓋到了橋的正上方，日本橋從此少了一片天。這段高架正在移入地下，依照計畫，橋上方的高架將在 2040 年度前後拆除。把頭頂的高速公路一起拍進去吧——這個畫面，再過十幾年就看不到了。"],
+  2: ["坂下的海去了哪裡",
+    "霞關坂旁的外務省，就蓋在福岡藩黑田家上屋敷的舊址上。明治初年，外務省搬進這座大名宅邸，成了霞關的第一個政府機關；後來「霞關」漸漸成了日本中央官廳的代名詞。",
+    "廣重畫裡坂底那片藍色是江戶灣。當時的海岸就在芝、汐留一帶，經過一百多年的填海造地，海岸線早已退到幾公里外。站在坂上往下看、按下快門：畫裡是海的地方，現在換成了一整片大樓。"],
+  3: ["搬進公園的城門",
+    "日比谷公園裡的「心字池」，是用江戶城日比谷見附石垣西側的一段濠改造而成的。池邊那段石垣原本在今天晴海通的路面上，1910 年修路時才移進公園保存。",
+    "公園外的日比谷濠至今仍是一片水面。濠邊的第一生命館，在 1945 到 1952 年間是駐日盟軍總司令部（GHQ）的所在地。江戶人在這片水邊放風箏、打羽子板過新年；拍照時站到濠邊，對照畫中的水面、石垣與對岸的松樹。"],
+  4: ["震災後的第一座橋",
+    "1923 年的關東大地震燒毀了舊永代橋。1926 年完成的這座鋼拱橋，是隅田川上第一座竣工的震災復興橋；2007 年，它和清洲橋、勝鬨橋一起被指定為國家重要文化財。",
+    "畫中佃島的漁民來自攝津國佃村（今大阪），江戶初期移居到這片河口沙洲，並把捕到的白魚獻給江戶城。「佃煮」的名字就來自這座島，島上至今還有佃煮老店。夜裡的篝火換成了河岸高樓的燈火——晚上來拍，正好和畫中的夜景對照。"],
+  5: ["大鐵傘與鼠小僧",
+    "1909 年，第一代國技館蓋在回向院境內，鐵骨圓頂讓它有了「大鐵傘」的暱稱。相撲從此有了常設的室內場館，不必再在寺院裡搭臨時小屋。今天的國技館在兩國站北側，寺內則留著相撲協會所立的「力塚」。",
+    "回向院也葬著江戶的義賊「鼠小僧次郎吉」。墓前有一塊白色的「お前立ち」石，可以削下一小片帶走，據說能帶來好運，很受考生歡迎。大相撲比賽期間，國技館前仍會立起高高的太鼓櫓——拿來和畫中的櫓對照看看。"],
+  6: ["從旅館街到批發街",
+    "江戶時代的馬喰町是江戶最大的旅館街。附近有管理關東幕府領地的郡代屋敷，從各地來辦事、打官司的人，都住在這一帶。",
+    "1914 年東京車站開業後，旅客不再住到馬喰町，旅館逐漸減少，隔壁橫山町的批發商一路擴展過來，成了今天的「橫山町・馬喰町問屋街」。初音馬場早已沒有痕跡；在問屋街找一找成捆的布匹和店頭的長條布幕，跟畫裡晾著的長布對照。"],
+  7: ["惠比壽講前夜的市集",
+    "每年 10 月 19、20 日，大傳馬町旁的寶田惠比壽神社一帶會擺出幾百個攤位，這就是「べったら市」。江戶時代的 10 月 20 日是商人祭祀惠比壽的「惠比壽講」，前一天神社前會聚集攤商，賣魚、蔬菜和神棚用品。",
+    "後來市集上最受歡迎的，是用米麴醃成的甜蘿蔔「べったら漬」，市集也因此得名。畫中藝者走過的棉布問屋已換成大樓，但街道的走向沒有變；秋天來的話，拍下攤位與人潮，對照畫中熱鬧的街景。"],
+  8: ["守門的青銅獅子",
+    "三越日本橋本店門口的一對青銅獅子，是 1914 年新館落成時，以倫敦特拉法加廣場的獅子為範本訂製的。這棟本館在 2016 年被指定為國家重要文化財。",
+    "街對面的三井本館（1929 年）同樣是重要文化財。畫中街道兩側都是越後屋的大店，今天守在兩側的仍是三井一系的建築。街底的富士山已被高樓擋住，但站在兩棟建築之間朝西南方看，就是廣重當年的視線方向。"],
+  9: ["消失的車站",
+    "明治初年拆除筋違門時，石材被拿去在神田川上架了一座石造拱橋，1872 年完成，人稱「眼鏡橋」，這就是萬世橋的前身。現在的萬世橋是 1930 年重建的。",
+    "1912 年，中央線的終點站「萬世橋站」在橋邊開業，紅磚高架橋從此成了街景。車站在 1943 年停止營業；2013 年，高架橋下改建成商業設施「mAAch ecute 神田萬世橋」，舊月台變成了觀景台。站在萬世橋上，可以同時拍到神田川、紅磚拱與秋葉原的街景。"],
+  10: ["守護電腦的神社",
+    "神田明神的社殿在關東大地震中燒毀，1934 年以鋼骨鋼筋混凝土重建，外觀仍是朱漆的傳統樣式。正因為不怕火，它在二戰的空襲中只受了輕微損傷，留存至今。",
+    "秋葉原電器街也在神田明神的氏子範圍內，所以這裡有保佑電腦和資料的「IT 情報安全守護」御守。奇數年五月的神田祭大祭，神轎隊伍最後會繞經秋葉原再回到神社。清晨來拍，對照畫中破曉的天色。"]
+};
+
 export const edoRouteStories: Story[] = [
   route("merchant-core", 8, "江戶的心臟",
     "日本橋周邊是江戶的經濟中心：魚河岸每天交易上千箱鮮魚，越後屋、白木屋、大丸等大店沿街排開，金座在一石橋旁鑄造金幣。",
@@ -438,7 +474,7 @@ export const edoArtistStories: Story[] = [
 ];
 
 // Each spot has three stories, one per stage: 観 (view the print), 収 (collect on site), 写 (photograph).
-// The two paragraphs written for each spot become the first two; the third is still being written.
+// The two paragraphs written for each spot become the first two; the third comes from edoPhotoStories.
 // Save codes match stories by position, so the parts are appended after the original list.
 const spotParts = edoSpotStories.map((story) => {
   const unlock = story.unlock.kind === "spot" ? story.unlock : null;
@@ -452,7 +488,10 @@ const spotParts = edoSpotStories.map((story) => {
     source: { id: story.id, from: 1 },
     pending: story.body.length < 2
   };
-  const photo: Story = { ...story, id: `${story.id}-3`, title: "", body: [], unlock: { ...unlock, tier: "photo" }, pending: true };
+  const written = edoPhotoStories[Number(unlock.spotId.slice(-3))];
+  const photo: Story = written
+    ? { ...story, id: `${story.id}-3`, title: written[0], body: written.slice(1), unlock: { ...unlock, tier: "photo" } }
+    : { ...story, id: `${story.id}-3`, title: "", body: [], unlock: { ...unlock, tier: "photo" }, pending: true };
   return { view, collect, photo };
 });
 

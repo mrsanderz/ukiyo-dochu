@@ -7,8 +7,8 @@
 A location-based collecting game built around ukiyo-e landscapes. Walk to the real places that Utagawa Hiroshige drew in *One Hundred Famous Views of Edo* (名所江戸百景, 1856–59), collect each print, photograph the view as it looks today, and unlock short historical stories about the place, the print and the artist.
 
 - **119 spots**, each with a public-domain print, a modern location and a viewing tip
-- **Three stages per spot**: 観 *view* the print with a short guide from anywhere, 収 *collect* it on site, 写 *photograph* today's scene. Each stage unlocks one of the spot's three stories (the third is still being written).
-- **256 stories so far**: two per spot, eight for route badges and ten for collection milestones
+- **Three stages per spot**: 観 *view* the print with a short guide from anywhere, 収 *collect* it on site, 写 *photograph* today's scene. Each stage unlocks one of the spot's three stories (third stories are being written in batches).
+- **266 stories so far**: two per spot plus third stories for spots 1–10, eight for route badges and ten for collection milestones
 - **8 route badges** linking spots across Tokyo
 - **Three languages**: Traditional Chinese, English and Japanese. The language is detected automatically and can be switched in-game.
 - Mobile-first game UI on a free vector basemap (MapLibre + OpenFreeMap) restyled in ukiyo-e colors
